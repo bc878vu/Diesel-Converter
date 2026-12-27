@@ -1,0 +1,23 @@
+const fs=require('fs');
+const src=fs.readFileSync(process.argv[2]||__dirname+'/app.js','utf8');
+const seg=src.slice(src.indexOf('function fmtResult'),src.indexOf('/* ---------- records helpers'));
+const head='var S=String,N=Number,P=parseFloat,M=Math;function isNum(x){return typeof x==="number"&&isFinite(x)}\n';
+eval(head+seg);
+let pass=0,fail=0;const rows=[];
+function t(expr,mode,want){let got;try{got=fmtResult(evaluateExpression(expr,mode||'DEG'))}catch(e){got='ERR'}const ok=got===String(want);ok?pass++:fail++;rows.push([expr,mode||'DEG',want,got,ok?'✓':'✗ FAIL'])}
+t('2+3×4',0,14);t('(2+3)×4',0,20);t('10−4−3',0,3);t('100÷10÷2',0,5);
+t('2^3^2',0,512);t('-2^2',0,-4);t('(-2)^2',0,4);t('2^-2',0,0.25);t('9^0.5',0,3);
+t('√(16)',0,4);t('5²',0,25);t('5!',0,120);t('0!',0,1);t('50%',0,0.5);t('200×10%',0,20);
+t('0.1+0.2',0,0.3);t('1÷3',0,'0.333333333333333');t('2÷3',0,'0.666666666666667');
+t('123456789012345+1',0,'123456789012346');t('999999999×999999999',0,'999999998000000000');
+t('1e+21+1',0,'1e+21');t('1e-7×10',0,'0.000001');t('2π',0,'6.28318530717959');t('2e',0,'5.43656365691809');
+t('sin(30)',0,0.5);t('cos(60)',0,0.5);t('tan(45)',0,1);t('asin(0.5)',0,30);t('acos(0.5)',0,60);t('atan(1)',0,45);t('atan(100)',0,'89.4270613023165');
+t('sin(3.141592653589793÷2)','RAD',1);t('atan(1)','RAD','0.785398163397448');
+t('log(1000)',0,3);t('ln(e)',0,1);t('log(2)',0,'0.301029995663981');
+t('5÷0',0,'ERR');t('0÷0',0,'ERR');t('√(-1)',0,'ERR');t('log(0)',0,'ERR');t('ln(-5)',0,'ERR');
+t('tan(90)',0,'ERR');t('tan(270)',0,'ERR');t('asin(2)',0,'ERR');t('0^0',0,'ERR');t('0^-1',0,'ERR');
+t('(-8)^(1÷3)',0,'ERR');t('171!',0,'ERR');t('2.5!',0,'ERR');t('5++3',0,8);t('5×-3',0,-15);
+t('1.2.3',0,'ERR');t('(2+3',0,'ERR');t('2(3+4)',0,14);t('(2)(3)',0,6);t('3sin(30)',0,1.5);
+t('10%+5',0,5.1);t('1000000×1000000',0,'1000000000000');t('7-10',0,-3);t('1÷7',0,'0.142857142857143');
+console.table(rows);console.log(`CALC ${pass}/${pass+fail} PASS`);
+process.exit(fail?1:0);

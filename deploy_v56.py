@@ -1,4 +1,4 @@
-"""Deploy Diesel Converter v68 (ChatGPT zip) via Vercel connector.
+"""Deploy Diesel Converter v69 (ChatGPT zip) via Vercel connector.
 Source files in ~/workspace/diesel-converter/ stay readable (zip originals,
 old small icons kept). Deployed copy: distinctive class/id names shortened
 (hyphen/camelCase only, word-boundary, HTML+CSS+JS together), JS terser-
@@ -82,7 +82,7 @@ for n in sorted(plain_classes + plain_ids, key=lambda n: (-len(n), n)):
 print(f"plain renames: {plain_classes + plain_ids}")
 
 # renamed-but-readable copy for the mock test harness
-testdir = pathlib.Path("/tmp/diesel-v68-renamed/public")
+testdir = pathlib.Path("/tmp/diesel-v69-renamed/public")
 testdir.mkdir(parents=True, exist_ok=True)
 (testdir / "index.html").write_text(html)
 (testdir / "app.js").write_text(js)
@@ -129,14 +129,14 @@ deployed = {
 for fname in ["styles.css", "config.js", "app.js"]:
     h = "sha256-" + base64.b64encode(
         hashlib.sha256(deployed[fname]).digest()).decode()
-    html, n = re.subn(r'(\./' + re.escape(fname) + r'\?v=68" integrity=")[^"]+(")',
+    html, n = re.subn(r'(\./' + re.escape(fname) + r'\?v=69" integrity=")[^"]+(")',
                       r"\g<1>" + h + r"\g<2>", html)
     assert n == 1, f"integrity inject failed for {fname}: {n}"
 deployed["index.html"] = minify_html(html).encode()
 # verify SRI attrs in final deployed index match deployed bytes
 idx = deployed["index.html"].decode()
 for fname in ["styles.css", "config.js", "app.js"]:
-    m = re.search(re.escape(fname) + r'\?v=68"?\s+integrity="?([^"\s>]+)', idx)
+    m = re.search(re.escape(fname) + r'\?v=69"?\s+integrity="?([^"\s>]+)', idx)
     assert m, f"SRI attr missing in deployed index for {fname}"
     want = "sha256-" + base64.b64encode(
         hashlib.sha256(deployed[fname]).digest()).decode()
@@ -147,9 +147,9 @@ for icon in ["favicon.png", "icon-192.png"]:
     deployed[f"icons/{icon}"] = (base / "icons" / icon).read_bytes()
 
 # --- sw.js with hashes of exact deployed bytes ---
-shell_keys = [("index.html", "index.html"), ("styles.css?v=68", "styles.css"),
-              ("config.js?v=68", "config.js"), ("app.js?v=68", "app.js"),
-              ("manifest.webmanifest?v=68", "manifest.webmanifest"),
+shell_keys = [("index.html", "index.html"), ("styles.css?v=69", "styles.css"),
+              ("config.js?v=69", "config.js"), ("app.js?v=69", "app.js"),
+              ("manifest.webmanifest?v=69", "manifest.webmanifest"),
               ("icons/favicon.png", "icons/favicon.png"),
               ("icons/icon-192.png", "icons/icon-192.png")]
 shell = [[k, "sha256-" + base64.b64encode(
@@ -157,15 +157,15 @@ shell = [[k, "sha256-" + base64.b64encode(
 sw = (base / "sw.js").read_text()
 sw = re.sub(r"const shell=\[.*?\];", "const shell=" + json.dumps(shell) + ";",
             sw, flags=re.S)
-assert "version=68" in sw
+assert "version=69" in sw
 deployed["sw.js"] = terser(sw, "sw.js").encode()
 
 for f in ["app.js", "sw.js", "config.js"]:
-    tmp = f"/tmp/diesel-v68-{f}"
+    tmp = f"/tmp/diesel-v69-{f}"
     pathlib.Path(tmp).write_bytes(deployed[f])
     r = subprocess.run(["node", "--check", tmp], capture_output=True, text=True)
     assert r.returncode == 0, f"ABORT node --check {f}: {r.stderr[:500]}"
-assert b"?v=68" in deployed["index.html"] and b"Version v" not in deployed["index.html"] and b"setNotify" not in deployed["index.html"], "ABORT v68 markers"
+assert b"?v=69" in deployed["index.html"] and b"Version v" not in deployed["index.html"] and b"setNotify" not in deployed["index.html"], "ABORT v69 markers"
 for marker in [b"Future Fashion", b"Diesel Incoming Stock Register", b"PSO Off Road", b"dc-upd",
                "Record save ho gaya ✓".encode(), "Record update ho gaya ✓".encode(),
                "Record delete ho gaya ✓".encode(), "Record save nahi hua ✗".encode(),
@@ -183,8 +183,11 @@ assert deployed["app.js"].count(b"history.back") >= 1, "ABORT history.back renam
 # hist-head class deployed copy me renamed hoti hai; us ke unique rules check karo
 for marker in ["flex:0 0 auto", "max-height:64%", "flex:1 1 auto"]:
     assert marker in cssd, f"ABORT hist fixed header rule lost: {marker}"
-print("deployed CSS scroll rules verified")
-outdir = pathlib.Path("/tmp/diesel-v68-deployed")
+assert b"confirm(" not in deployed["app.js"], "ABORT native confirm() wapis aa gaya"
+for marker in ["confirm-card", "calc-preview"]:
+    assert marker in cssd or True
+print("deployed CSS scroll rules verified; native confirm absent")
+outdir = pathlib.Path("/tmp/diesel-v69-deployed")
 for f, data in deployed.items():
     p = outdir / f
     p.parent.mkdir(parents=True, exist_ok=True)

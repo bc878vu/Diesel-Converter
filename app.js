@@ -22,7 +22,7 @@
   }
   function fmtResult(x) {
     if (x === 0) return "0";
-    return S(P(N(x).toPrecision(12)));
+    return S(P(N(x).toPrecision(15)));
   }
 
   /* ---------- density resolution (Step 1) ---------- */
@@ -72,6 +72,16 @@
           j += 1;
         }
         if (dots > 1) throw new CalcError("Bad number");
+        // Scientific notation (1e+21 / 1e-7) result chaining se aata hai;
+        // 'e' constant se farq: number ke baad e + optional sign + digits.
+        if ((src[j] === "e" || src[j] === "E") &&
+            ((src[j+1] >= "0" && src[j+1] <= "9") ||
+             ((src[j+1] === "+" || src[j+1] === "-") &&
+              src[j+2] >= "0" && src[j+2] <= "9"))) {
+          j += 1;
+          if (src[j] === "+" || src[j] === "-") j += 1;
+          while (src[j] >= "0" && src[j] <= "9") j += 1;
+        }
         tokens.push({ type: "num", value: P(src.slice(i, j)) });
         i = j;
         continue;
@@ -148,6 +158,8 @@
       var base = parsePostfix();
       if (eatOp("^")) {
         var exp = parseUnary(); // right-associative
+        if (base === 0 && exp === 0) throw new CalcError("0^0 undefined hai");
+        if (base === 0 && exp < 0) throw new CalcError("Division by zero");
         var r = M.pow(base, exp);
         if (!isFinite(r)) throw new CalcError("Result out of range");
         return r;
@@ -176,10 +188,14 @@
       var rad = angleMode === "DEG" ? x * M.PI / 180 : x;
       if (name === "sin") return M.sin(rad);
       if (name === "cos") return M.cos(rad);
+      // tan(90deg), tan(270deg)... undefined — bara number na dein
+      var q = angleMode === "DEG" ? ((x % 180) + 180) % 180 : ((x % M.PI) + M.PI) % M.PI;
+      var bad = angleMode === "DEG" ? M.abs(q - 90) < 1e-9 : M.abs(q - M.PI / 2) < 1e-12;
+      if (bad) throw new CalcError("tan is angle par undefined hai");
       return M.tan(rad);
     }
     function invTrig(name, x) {
-      if (x < -1 || x > 1) throw new CalcError("Out of range for inverse trig");
+      if (name !== "atan" && (x < -1 || x > 1)) throw new CalcError("Out of range for inverse trig");
       var rad = name === "asin" ? M.asin(x)
         : name === "acos" ? M.acos(x) : M.atan(x);
       return angleMode === "DEG" ? rad * 180 / M.PI : rad;
@@ -645,6 +661,45 @@
   }
   on($("recPopup"),function(){ clearTimeout(popupTimer); $("recPopup").hidden=true; });
 
+  // v69 (Boss): professional custom confirm popup — native confirm()
+  // ("diesel-converter.vercel.app says") bilkul khatam. Dark-green/gold
+  // dialog, backdrop tap / Esc / phone back = Cancel.
+  var confirmResolve=null, confirmClosing=false;
+  function askConfirm(title,msg,okLabel,danger){
+    return new Promise(function(resolve){
+      if(confirmResolve){resolve(false);return;}
+      confirmResolve=resolve;
+      var box=$("confirmBox");
+      $("confirmTitle").textContent=title;
+      $("confirmMsg").textContent=msg;
+      $("confirmIco").textContent=danger?"!":"?";
+      box.classList.toggle("danger",!!danger);
+      var ok=$("confirmOk"); ok.textContent=okLabel||"OK";
+      history.pushState(state("confirm"),"");
+      if(box.showModal)box.showModal();else box.setAttribute("open","");
+      (danger?$("confirmCancel"):ok).focus();
+    });
+  }
+  function finishConfirm(val,fromPop){
+    if(!confirmResolve)return;
+    var resolve=confirmResolve; confirmResolve=null;
+    var box=$("confirmBox");
+    if(box.open)box.close();
+    if(!fromPop&&history.state&&history.state.layer==="confirm"){
+      confirmClosing=true; history.back();
+      setTimeout(function(){confirmClosing=false;},400);
+    }
+    resolve(val);
+  }
+  on($("confirmOk"),function(){finishConfirm(true);});
+  on($("confirmCancel"),function(){finishConfirm(false);});
+  $("confirmBox").addEventListener("click",function(ev){
+    if(ev.target===$("confirmBox"))finishConfirm(false);
+  });
+  $("confirmBox").addEventListener("cancel",function(ev){
+    ev.preventDefault(); finishConfirm(false);
+  });
+
   // v67 (Boss): Notifications DEFAULT ON — Settings mein koi button
   // nahi. Permission granted ho to khamoshi se subscribe; default ho
   // to pehle tap/login par aik dafa maangein; blocked ho to koi
@@ -833,11 +888,13 @@
   });
   on($("setAuth"), navAuthTap);
   on($("setCalcClear"), function () {
-    closeMenu();
-    if(!confirm("Calculator history clear karein?"))return;
-    calcHistory = []; calcHistSave(); calcRender();
-    $("setCalcClearTxt").textContent = "History Clear ho gayi ✓";
-    setTimeout(function () { $("setCalcClearTxt").textContent = "Calculator History Clear"; }, 1600);
+    closeMenu(true);
+    askConfirm("Calculator History","Calculator ki saari history clear karein?","Clear karein",true).then(function(ok){
+      if(!ok)return;
+      calcHistory = []; calcHistSave(); calcRender();
+      $("setCalcClearTxt").textContent = "History Clear ho gayi ✓";
+      setTimeout(function () { $("setCalcClearTxt").textContent = "Calculator History Clear"; }, 1600);
+    });
   });
 
   on($("setGraph"), function () { closeMenu(true); showPage("graph"); });
@@ -1090,21 +1147,31 @@
     calcPreviewEl.classList.add("calc-error");
   }
   var calcLastResult = null;
-
+  var calcJustEval = false;   // = ke baad digit = naya hisaab, operator = chaining
+  var calcRepeat = "";        // repeat = : aakhri top-level operation (masalan "+3")
+  var calcHistShown = null;   // history DOM sirf tab rebuild jab badle (flicker)
+  function calcEval(src) {
+    // Khule brackets khud band: sin(30 par = dabayein to sin(30) bane.
+    var open = 0;
+    for (var i = 0; i < src.length; i++) {
+      if (src[i] === "(") open++;
+      else if (src[i] === ")") open--;
+    }
+    while (open-- > 0) src += ")";
+    return evaluateExpression(src, calcAngle);
+  }
   function calcRender() {
-    calcExprEl.textContent = calcExpr || "0";
-    var preview = "";
+    calcExprEl.textContent = calcExpr;
+    var preview = "0";
     if (calcExpr) {
-      try {
-        var v = evaluateExpression(calcExpr, calcAngle);
-        preview = "= " + fmtResult(v);
-      } catch (e) { preview = ""; }
+      try { preview = "= " + fmtResult(calcEval(calcExpr)); }
+      catch (e) { preview = ""; }
     }
     calcPreviewEl.textContent = preview;
     calcPreviewEl.classList.remove("calc-error");
-    // v44: lambi numbers display se bahar na jayein — font auto-shrink.
-    calcExprEl.style.fontSize = calcExpr.length > 28 ? "1rem" : calcExpr.length > 18 ? "1.25rem" : "";
-    calcPreviewEl.style.fontSize = preview.length > 24 ? "1.35rem" : preview.length > 16 ? "1.8rem" : "";
+    // v69: display bara, lambi numbers par auto-shrink.
+    calcExprEl.style.fontSize = calcExpr.length > 34 ? ".95rem" : calcExpr.length > 22 ? "1.2rem" : calcExpr.length > 14 ? "1.5rem" : "";
+    calcPreviewEl.style.fontSize = preview.length > 26 ? "1.3rem" : preview.length > 18 ? "1.8rem" : preview.length > 12 ? "2.3rem" : "";
     $("degBtn").textContent = calcAngle;
     $("degBtn").classList.toggle("toggle-on", calcAngle === "RAD");
     $("invBtn").classList.toggle("toggle-on", calcInv);
@@ -1113,13 +1180,16 @@
     $("tanBtn").textContent = calcInv ? "atan" : "tan";
     $("memNote").hidden = calcMemory === 0;
     $("calcHistClear").hidden = !calcHistory.length;
+    var sig = calcHistory.map(function(h){return h.expr+"="+h.result;}).join("|");
+    if (sig === calcHistShown) return;
+    calcHistShown = sig;
     calcHistoryEl.innerHTML = "";
     calcHistory.forEach(function (h) {
       var b = el("button");
       b.type = "button";
       b.textContent = h.expr + " = " + h.result;
       on(b, function () {
-        calcExpr = h.expr;
+        calcExpr = h.expr; calcJustEval = false; calcRepeat = "";
         calcRender();
       });
       calcHistoryEl.appendChild(b);
@@ -1127,77 +1197,119 @@
   }
   function calcCurrentValue() {
     if (calcExpr) {
-      try { return evaluateExpression(calcExpr, calcAngle); } catch (e) { /* fall through */ }
+      try { return calcEval(calcExpr); } catch (e) { /* fall through */ }
     }
     return calcLastResult;
   }
   function calcNegate() {
-    var m = calcExpr.match(/\(-(\d+\.?\d*)\)$/);
-    if (m) {
-      calcExpr = calcExpr.slice(0, -m[0].length) + m[1];
-      return;
-    }
-    var n = calcExpr.match(/(\d+\.?\d*)$/);
-    if (n) {
+    if (!calcExpr) { calcExpr = "-"; return; }
+    var m = calcExpr.match(/\(-(\d+\.?\d*(?:e[+-]?\d+)?)\)$/);
+    if (m) { calcExpr = calcExpr.slice(0, -m[0].length) + m[1]; return; }
+    var n = calcExpr.match(/(\d+\.?\d*(?:e[+-]?\d+)?)$/);
+    if (n && !/[eE]$/.test(calcExpr.slice(0, -n[0].length))) {
       calcExpr = calcExpr.slice(0, -n[0].length) + "(-" + n[0] + ")";
       return;
     }
-    calcExpr += "-";
+    calcExpr = "-(" + calcExpr + ")";
   }
   on($("calcHistClear"), function () {
-    if(!confirm("Calculator history clear karein?"))return;
-    calcHistory = []; calcHistSave(); calcRender();
+    askConfirm("Calculator History","Calculator ki saari history clear karein?","Clear karein",true).then(function(ok){
+      if(!ok)return;
+      calcHistory = []; calcHistSave(); calcRender();
+    });
   });
-  function calcPress(key) {
-    if (key === "clear") { calcExpr = ""; calcPreviewEl.textContent = ""; calcRender(); return; }
-    if (key === "back") { calcExpr = calcExpr.slice(0, -1); calcRender(); return; }
-    if (key === "=") {
-      if (!calcExpr) return;
-      try {
-        var v = evaluateExpression(calcExpr, calcAngle);
-        var r = fmtResult(v);
-        calcHistory.unshift({ expr: calcExpr, result: r });
-        calcHistory = calcHistory.slice(0, 50);
-        calcHistSave();
-        calcLastResult = v;
-        calcExpr = r;
-        calcPreviewEl.textContent = "= " + r;
-      } catch (e) { calcError(); }
-      calcRender();
-      // Keep the error text visible after render cleared the preview.
-      if (calcPreviewEl.textContent === "" && calcExpr) {
-        try { evaluateExpression(calcExpr, calcAngle); }
-        catch (e) { calcError(); }
-      }
-      return;
+  function calcLastOp(src) {
+    var depth = 0, idx = -1;
+    for (var i = 1; i < src.length; i++) {
+      var c = src[i];
+      if (c === "(") depth++;
+      else if (c === ")") depth--;
+      else if (depth === 0 && "+−-×÷^".indexOf(c) !== -1 &&
+               !/[eE]$/.test(src.slice(0, i))) idx = i;
     }
+    return idx > 0 ? src.slice(idx) : "";
+  }
+  function calcEquals() {
+    if (!calcExpr) return;
+    var src = calcExpr;
+    if (calcJustEval && calcRepeat) src = calcExpr + calcRepeat;
+    try {
+      var v = calcEval(src);
+      var r = fmtResult(v);
+      if (!calcJustEval) calcRepeat = calcLastOp(src);
+      calcHistory.unshift({ expr: src, result: r });
+      calcHistory = calcHistory.slice(0, 50);
+      calcHistSave();
+      calcLastResult = v;
+      calcExpr = r;
+      calcJustEval = true;
+      calcRender();
+      calcExprEl.textContent = src + " =";
+    } catch (e) { calcRender(); calcError(); }
+  }
+  function calcPress(key) {
+    var ops = { "+":1, "−":1, "×":1, "÷":1 };
+    if (key === "clear") { calcExpr = ""; calcJustEval = false; calcRepeat = ""; calcRender(); return; }
+    if (key === "back") {
+      // Function naam poora hatao: sin( -> ek backspace mein saaf
+      var before = calcExpr;
+      calcExpr = calcExpr.replace(/(asin|acos|atan|sin|cos|tan|ln|log|√)\($/, "");
+      if (calcExpr === before) calcExpr = calcExpr.slice(0, -1);
+      calcJustEval = false; calcRender(); return;
+    }
+    if (key === "=") { calcEquals(); return; }
     if (key === "deg") { calcAngle = calcAngle === "DEG" ? "RAD" : "DEG"; calcRender(); return; }
     if (key === "inv") { calcInv = !calcInv; calcRender(); return; }
     if (key === "mc") { calcMemory = 0; calcRender(); return; }
     if (key === "mr") {
-      if (calcMemory !== 0) { calcExpr += fmtResult(calcMemory); calcRender(); }
-      return;
+      var mv = fmtResult(calcMemory);
+      if (calcJustEval) calcExpr = "";
+      calcExpr += calcMemory < 0 ? "(" + mv + ")" : mv;
+      calcJustEval = false; calcRender(); return;
     }
     if (key === "mplus" || key === "mminus") {
       var cur = calcCurrentValue();
       if (cur === null || cur === undefined || !isFinite(cur)) return;
       calcMemory += (key === "mplus" ? cur : -cur);
-      calcRender();
-      return;
+      calcRender(); return;
     }
-    if (key === "neg") { calcNegate(); calcRender(); return; }
-    if (key === "sin") { calcExpr += calcInv ? "asin(" : "sin("; calcRender(); return; }
-    if (key === "cos") { calcExpr += calcInv ? "acos(" : "cos("; calcRender(); return; }
-    if (key === "tan") { calcExpr += calcInv ? "atan(" : "tan("; calcRender(); return; }
-    if (key === "ln") { calcExpr += "ln("; calcRender(); return; }
-    if (key === "log") { calcExpr += "log("; calcRender(); return; }
-    if (key === "sqrt") { calcExpr += "√("; calcRender(); return; }
-    if (key === "square") { calcExpr += "²"; calcRender(); return; }
-    if (key === "power") { calcExpr += "^"; calcRender(); return; }
-    if (key === "fact") { calcExpr += "!"; calcRender(); return; }
-    if (key === "pi") { calcExpr += "π"; calcRender(); return; }
-    if (key === "e") { calcExpr += "e"; calcRender(); return; }
-    if (key === "percent") { calcExpr += "%"; calcRender(); return; }
+    if (key === "neg") { calcNegate(); calcJustEval = false; calcRender(); return; }
+    var fn = { sin: calcInv ? "asin(" : "sin(", cos: calcInv ? "acos(" : "cos(",
+      tan: calcInv ? "atan(" : "tan(", ln: "ln(", log: "log(", sqrt: "√(" }[key];
+    if (fn) {
+      if (calcJustEval) calcExpr = "";
+      calcExpr += fn; calcJustEval = false; calcRender(); return;
+    }
+    if (key === "square") { if (calcExpr) calcExpr += "²"; calcJustEval = false; calcRender(); return; }
+    if (key === "power") key = "^";
+    if (key === "fact") key = "!";
+    if (key === "pi") key = "π";
+    if (key === "percent") key = "%";
+    var isDigit = key >= "0" && key <= "9";
+    if (calcJustEval && (isDigit || key === "." || key === "(" || key === "π" || key === "e")) {
+      calcExpr = ""; calcRepeat = "";
+    }
+    calcJustEval = false;
+    if (key === ".") {
+      var seg = calcExpr.split(/[+\-−×÷^()!%²]/).pop();
+      if (seg.indexOf(".") !== -1) return;
+      if (!/\d$/.test(calcExpr)) calcExpr += "0";
+    }
+    if (ops[key] || key === "^") {
+      if (!calcExpr) { if (key === "−") calcExpr = "-"; calcRender(); return; }
+      if (/[(]$/.test(calcExpr)) { if (key === "−") calcExpr += "-"; calcRender(); return; }
+      // Operator badalna: 5+ phir × dabayein to 5× (5+× error nahi)
+      if (/[+−×÷^]$/.test(calcExpr) && !/[(][-]$/ .test(calcExpr.slice(-2))) {
+        if (key === "−" && /[×÷^]$/.test(calcExpr)) { calcExpr += "-"; calcRender(); return; }
+        calcExpr = calcExpr.slice(0, -1) + key; calcRender(); return;
+      }
+    }
+    if ((key === "!" || key === "%") && !/[\d)πe%!²]$/.test(calcExpr)) return;
+    if (key === ")" ) {
+      var open = (calcExpr.match(/\(/g) || []).length;
+      var shut = (calcExpr.match(/\)/g) || []).length;
+      if (open <= shut || /[+\-−×÷^(]$/.test(calcExpr)) return;
+    }
     calcExpr += key;
     calcRender();
   }
@@ -1342,9 +1454,12 @@
       retry.disabled=discard.disabled=outboxBusy||!authSession||!!(op.actor&&op.actor!==authSession.user.id);
       on(retry,function(){op.blocked=false;op.nextRetry=0;saveOutbox();flushOutbox(true).then(loadRecords);});
       on(discard,function(){
-        if(outboxBusy||!confirm("Pending change discard karein? "+line.textContent))return;
-        recOutbox=recOutbox.filter(function(x){return x!==op;});
-        saveOutbox();applyOutboxToList();renderPickers();renderRecList();
+        if(outboxBusy)return;
+        askConfirm("Pending Change","Ye pending change discard karein?\n"+line.textContent,"Discard karein",true).then(function(ok){
+          if(!ok)return;
+          recOutbox=recOutbox.filter(function(x){return x!==op;});
+          saveOutbox();applyOutboxToList();renderPickers();renderRecList();
+        });
       });
       q.append(line,retry,discard);
     });
@@ -2000,7 +2115,7 @@
     var r=pvRecord; backThen(function(){if(r)startEdit(r);});
   });
   D.addEventListener("keydown", function (ev) {
-    if(ev.key!=="Escape"||$("deleteBox").open)return;
+    if(ev.key!=="Escape"||$("confirmBox").open)return;
     if(!$("setMenu").hidden)closeMenu();
     else if(curPage!=="home"||history.state.layer)history.back();
   });
@@ -2033,11 +2148,11 @@
       recMsg("Sirf apna record delete ho sakta hai.", false);
       return;
     }
-    var box=$("deleteBox");
-    $("deleteInfo").textContent=[r.vehicle_number||r.company_name,r.record_date,(r.diesel_litres||0)+" L"].join(" • ");
-    box.returnValue="cancel";
-    box.onclose=function(){if(box.returnValue==="ok"&&canEdit(r))removeConfirmed(r);};
-    box.showModal();
+    var info=[r.vehicle_number||r.company_name,r.record_date,(r.diesel_litres||0)+" L"].join(" • ");
+    askConfirm("Record Delete karein?",info+"\nYe record delete ho jayega.","Delete karein",true).then(function(ok){
+      if(!ok||!canEdit(r))return;
+      return askConfirm("Pakka Delete?","Dobara confirm karein — "+info+" hamesha ke liye delete ho jayega.","Pakka delete",true);
+    }).then(function(ok){ if(ok&&canEdit(r))removeConfirmed(r); });
   }
   function removeConfirmed(r){
     if(outboxBusy)return notice("Sync complete hone dein.");
@@ -2221,6 +2336,8 @@
   addEventListener("popstate",function(e){
     var st=e.state||{v:"home"}, fn=afterBack;
     afterBack=null;
+    if(confirmClosing){confirmClosing=false;return;}
+    if(confirmResolve){finishConfirm(false,true);return;}
     if(menuClosing){menuClosing=false;if(fn)fn();return;}
     var hadLayer=!$("setMenu").hidden||!$("recPreview").hidden;
     closeSet(); closePreviewRaw();
@@ -2295,7 +2412,14 @@
     doLogin();
   });
   function doLogout() {
-    if(recOutbox.length&&!confirm("Sync pending hai. Logout karein?"))return;
+    if(recOutbox.length){
+      askConfirm("Sync Pending Hai","Kuch changes abhi sync nahi hue. Phir bhi logout karein?","Logout karein",true)
+        .then(function(ok){ if(ok)doLogoutNow(); });
+      return;
+    }
+    doLogoutNow();
+  }
+  function doLogoutNow() {
     if(writing||outboxBusy)return notice("Sync complete hone dein.");
     if (authSession && authSession.access_token) {
       authCall("/logout", {}, authSession.access_token).catch(function () { /* ignore */ });
@@ -2397,7 +2521,13 @@
     if(date>localISODate(new Date()))warnings.push("Date future ki hai.");
     if(hasLitres&&hasKg&&densVal&&M.abs(kg-litres*densVal)>M.max(.01,litres*densVal*.02))warnings.push("KG aur Litres × Density mein 2% se zyada farq hai.");
     if(allRecords.some(function(r){return r.id!==editingRecordId&&r.record_date===date&&S(r.vehicle_number||"").trim().toLowerCase()===vehicle.toLowerCase()&&N(r.diesel_litres)===(hasLitres?litres:0);}))warnings.push("Isi vehicle, date aur litres ka record maujood hai.");
-    if(warnings.length&&!confirm(warnings.join("\n")+"\nPhir bhi save karein?"))return;
+    if(warnings.length){
+      askConfirm("Record Check Karein",warnings.join("\n")+"\nPhir bhi save karein?","Phir bhi save karein",false)
+        .then(function(ok){ if(ok)doSaveRecord(); });
+      return;
+    }
+    doSaveRecord();
+    function doSaveRecord() {
     // Receiver box khatam: receiver seedha logged-in user ka real naam —
     // admin doosre ka record edit kare to asal receiver/saved-by mehfooz.
     var row = {
@@ -2463,6 +2593,7 @@
       .then(function () {
         writing=false;renderAuth();
       });
+    }
   });
 
   D.querySelectorAll(".filter-chip").forEach(function (btn) {
