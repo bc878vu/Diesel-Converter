@@ -2,45 +2,33 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://bewxefxjbvbumajflhfw.supabase.co; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <title>Diesel Converter</title>
-<meta name="description" content="Diesel Converter — Liters se KG, KG se Liters. 1 liter ka weight set karein, hisaab foran.">
+<meta name="description" content="Diesel Converter — Liters se KG, KG se Liters.">
 <meta name="theme-color" content="#0b3d20">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#0e4a26">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Diesel Converter">
-<link rel="manifest" href="./manifest.webmanifest">
+<link rel="manifest" href="./manifest.webmanifest?v=59">
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
 <link rel="icon" type="image/png" sizes="64x64" href="./icons/favicon.png">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-<link rel="stylesheet" href="./styles.css">
+<link rel="stylesheet" href="./styles.css?v=59" integrity="sha256-4mcGCiI7OT+eC7JRV12j5CohVX+A+Bs5f76AvMeXzlg=">
 </head>
 <body>
-<main class="wrap">
+<header class="topbar"><div class="tb-in"><span class="tb-logo" aria-hidden="true">⛽</span><strong id="navTitle">Diesel Converter</strong><span class="tb-actions"><button class="tb-auth" id="navAuth" aria-label="Login ya logout"><span class="tb-avatar" id="navAvatar" hidden></span><span id="navAuthTxt">Login</span></button><button class="tb-gear" id="navSettings" aria-label="Settings" aria-expanded="false">⚙</button></span></div><button id="upgrade" hidden>New version · Tap to update</button></header>
+<div class="set-menu" id="setMenu" hidden role="dialog" aria-label="Settings">
+<p class="set-head">⚙ Settings</p>
+<p class="set-user"><span class="set-ico">👤</span><span id="setUser">Visitor — login nahi hai</span></p>
+<button class="set-item" id="setCalcClear"><span class="set-ico">🧮</span><span id="setCalcClearTxt">Calculator History Clear</span></button>
+<div id="queue"></div><p class="set-about"><span class="set-ico">ℹ️</span><span>Future Fashion (Pvt.) Ltd, Lahore<br>Diesel Incoming Stock Register<br>Version v59</span></p>
+<button class="set-item" id="setAuth"><span class="set-ico">🔑</span><span id="setAuthTxt">Login</span></button>
+</div>
+<main class="wrap" id="pageHome">
 
-  <!-- Top actions: Calculator + Record -->
-  <section class="action-row" aria-label="Tools">
-    <button type="button" class="tool-btn" id="openCalc">
-      <span class="tool-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="#e9ba4e" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="16" y1="14" x2="16" y2="18"/><path d="M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M8 18h.01M12 18h.01"/></svg>
-      </span>
-      <span class="tool-text">
-        <span class="tool-title">Calculator</span>
-      </span>
-      <span class="tool-chev" aria-hidden="true">›</span>
-    </button>
-    <button type="button" class="tool-btn" id="openRecords">
-      <span class="tool-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="#e9ba4e" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
-      </span>
-      <span class="tool-text">
-        <span class="tool-title">Record</span>
-        <span class="tool-sub">Diesel record save karein</span>
-      </span>
-      <span class="tool-chev" aria-hidden="true">›</span>
-    </button>
-  </section>
 
   <!-- Step 1: density -->
   <section class="card" id="step1Card" aria-label="1 liter ka weight">
@@ -70,10 +58,10 @@
     </div>
 
     <div class="field-label">Ya aam wazan chunein (1 L = kg):</div>
-    <div class="chips" id="presetChips">
-      <button type="button" class="chip" data-density="0.820">0.820</button>
-      <button type="button" class="chip chip-active" data-density="0.832">0.832</button>
-      <button type="button" class="chip" data-density="0.845">0.845</button>
+    <div class="chips" id="presetChips" role="group" aria-label="Aam wazan chunein">
+      <button class="chip" data-density="0.820">0.820</button>
+      <button class="chip chip-active" data-density="0.832">0.832</button>
+      <button class="chip" data-density="0.845">0.845</button>
     </div>
   </section>
 
@@ -84,7 +72,7 @@
         <h2 id="firstTitle">Liters se KG</h2>
         <p class="card-sub" id="firstSub">Liters daakhil karo</p>
       </div>
-      <button type="button" class="swap-btn" id="swapFirst" aria-label="Direction badlein" aria-pressed="false" title="KG se Liters / Liters se KG">⇄</button>
+      <button class="swap-btn" id="swapFirst" aria-label="Direction badlein" aria-pressed="false" title="KG se Liters / Liters se KG">⇄</button>
     </div>
     <div class="input-wrap">
       <input type="number" id="firstInput" inputmode="decimal" min="0" step="any" value="10" autocomplete="off">
@@ -94,7 +82,7 @@
       <div class="result-value"><span id="firstResult">8.32</span> <span id="firstResultUnit">KG</span></div>
       <div class="result-formula" id="firstFormula">10 L × 0.832 = 8.32 kg</div>
     </div>
-    <button type="button" class="copy-btn" id="copyFirst">Result Copy Karein</button>
+    <button class="copy-btn" id="copyFirst">Result Copy Karein</button>
   </section>
 
   <!-- Converter 2: KG se Liters -->
@@ -104,9 +92,7 @@
         <h2>KG se Liters</h2>
         <p class="card-sub">Kilograms daakhil karo</p>
       </div>
-      <span class="head-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#e9ba4e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="16" y1="14" x2="16" y2="18"/><path d="M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M8 18h.01M12 18h.01"/></svg>
-      </span>
+      <span class="head-icon" aria-hidden="true">▦</span>
     </div>
     <div class="input-wrap">
       <input type="number" id="secondInput" inputmode="decimal" min="0" step="any" value="5" autocomplete="off">
@@ -116,17 +102,15 @@
       <div class="result-value"><span id="secondResult">6.01</span> Liters</div>
       <div class="result-formula" id="secondFormula">5 kg ÷ 0.832 = 6.01 L</div>
     </div>
-    <button type="button" class="copy-btn" id="copySecond">Result Copy Karein</button>
+    <button class="copy-btn" id="copySecond">Result Copy Karein</button>
   </section>
 
   <!-- Contact: seedha WhatsApp chat -->
   <section class="card contact-card" aria-label="Contact Me">
     <h2>Contact Me</h2>
     <p class="card-sub">Diesel ke baare me koi baat ho to seedha WhatsApp par message karein.</p>
-    <a class="wa-btn" href="https://wa.me/923098851445?text=Assalam%20o%20Alaikum!%20Main%20Diesel%20Converter%20app%20se%20rabta%20kar%20raha%20hoon." target="_blank" rel="noopener">
-      <span class="wa-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
-      </span>
+    <a class="wa-btn" href="https://wa.me/?text=Assalam%20o%20Alaikum!%20Main%20Diesel%20Converter%20app%20se%20rabta%20kar%20raha%20hoon." target="_blank" rel="noopener">
+      <span class="wa-icon" aria-hidden="true">✆</span>
       <span class="wa-text">
         <span class="wa-title">WhatsApp par Message Karein</span>
         <span class="wa-number">0309 8851445</span>
@@ -143,125 +127,80 @@
 
 <!-- Calculator overlay -->
 <div class="overlay" id="calcOverlay" hidden>
-  <div class="sheet calc-sheet" role="dialog" aria-modal="true" aria-label="Scientific calculator">
-    <div class="sheet-head">
-      <strong>Calculator</strong>
-      <button type="button" class="sheet-close" id="closeCalc" aria-label="Band karein">✕</button>
-    </div>
+  <div class="sheet calc-sheet" role="region" aria-label="Scientific calculator">
     <div class="calc-display">
       <div class="calc-expr" id="calcExpr" aria-label="Expression"></div>
       <div class="calc-preview" id="calcPreview" aria-label="Live result"></div>
     </div>
+    <button class="calc-hist-clear" id="calcHistClear" hidden>History Clear ✕</button>
     <div class="calc-history" id="calcHistory" aria-label="Pichle hisaab"></div>
-    <div class="calc-grid" id="calcGrid">
-      <button type="button" class="ckey small" data-key="mc">MC</button>
-      <button type="button" class="ckey small" data-key="mr">MR</button>
-      <button type="button" class="ckey small" data-key="mplus">M+</button>
-      <button type="button" class="ckey small" data-key="mminus">M−</button>
-      <button type="button" class="ckey small" data-key="deg" id="degBtn">DEG</button>
-      <button type="button" class="ckey small" data-key="inv" id="invBtn">INV</button>
-      <button type="button" class="ckey small" data-key="sin" id="sinBtn">sin</button>
-      <button type="button" class="ckey small" data-key="cos" id="cosBtn">cos</button>
-      <button type="button" class="ckey small" data-key="tan" id="tanBtn">tan</button>
-      <button type="button" class="ckey small" data-key="ln">ln</button>
-      <button type="button" class="ckey small" data-key="log">log</button>
-      <button type="button" class="ckey small" data-key="sqrt">√</button>
-      <button type="button" class="ckey small" data-key="square">x²</button>
-      <button type="button" class="ckey small" data-key="power">xʸ</button>
-      <button type="button" class="ckey small" data-key="fact">!</button>
-      <button type="button" class="ckey small" data-key="(">(</button>
-      <button type="button" class="ckey small" data-key=")">)</button>
-      <button type="button" class="ckey small" data-key="pi">π</button>
-      <button type="button" class="ckey small" data-key="e">e</button>
-      <button type="button" class="ckey small" data-key="percent">%</button>
-      <button type="button" class="ckey" data-key="7">7</button>
-      <button type="button" class="ckey" data-key="8">8</button>
-      <button type="button" class="ckey" data-key="9">9</button>
-      <button type="button" class="ckey op" data-key="back">⌫</button>
-      <button type="button" class="ckey op" data-key="clear">C</button>
-      <button type="button" class="ckey" data-key="4">4</button>
-      <button type="button" class="ckey" data-key="5">5</button>
-      <button type="button" class="ckey" data-key="6">6</button>
-      <button type="button" class="ckey op" data-key="×">×</button>
-      <button type="button" class="ckey op" data-key="÷">÷</button>
-      <button type="button" class="ckey" data-key="1">1</button>
-      <button type="button" class="ckey" data-key="2">2</button>
-      <button type="button" class="ckey" data-key="3">3</button>
-      <button type="button" class="ckey op" data-key="+">+</button>
-      <button type="button" class="ckey op" data-key="−">−</button>
-      <button type="button" class="ckey" data-key="neg">±</button>
-      <button type="button" class="ckey" data-key="0">0</button>
-      <button type="button" class="ckey" data-key=".">.</button>
-      <button type="button" class="ckey eq" data-key="=">=</button>
+    <div class="calc-grid" id="calcGrid" role="group" aria-label="Calculator keys">
+      <button class="ckey small" data-key="mc">MC</button>
+      <button class="ckey small" data-key="mr">MR</button>
+      <button class="ckey small" data-key="mplus">M+</button>
+      <button class="ckey small" data-key="mminus">M−</button>
+      <button class="ckey small" data-key="deg" id="degBtn">DEG</button>
+      <button class="ckey small" data-key="inv" id="invBtn">INV</button>
+      <button class="ckey small" data-key="sin" id="sinBtn">sin</button>
+      <button class="ckey small" data-key="cos" id="cosBtn">cos</button>
+      <button class="ckey small" data-key="tan" id="tanBtn">tan</button>
+      <button class="ckey small" data-key="ln">ln</button>
+      <button class="ckey small" data-key="log">log</button>
+      <button class="ckey small" data-key="sqrt">√</button>
+      <button class="ckey small" data-key="square">x²</button>
+      <button class="ckey small" data-key="power">xʸ</button>
+      <button class="ckey small" data-key="fact">!</button>
+      <button class="ckey small" data-key="(">(</button>
+      <button class="ckey small" data-key=")">)</button>
+      <button class="ckey small" data-key="pi">π</button>
+      <button class="ckey small" data-key="e">e</button>
+      <button class="ckey small op" data-key="percent">%</button>
+      <button class="ckey" data-key="7">7</button>
+      <button class="ckey" data-key="8">8</button>
+      <button class="ckey" data-key="9">9</button>
+      <button class="ckey op back" data-key="back">⌫</button>
+      <button class="ckey clear" data-key="clear">C</button>
+      <button class="ckey" data-key="4">4</button>
+      <button class="ckey" data-key="5">5</button>
+      <button class="ckey" data-key="6">6</button>
+      <button class="ckey op" data-key="×">×</button>
+      <button class="ckey op" data-key="÷">÷</button>
+      <button class="ckey" data-key="1">1</button>
+      <button class="ckey" data-key="2">2</button>
+      <button class="ckey" data-key="3">3</button>
+      <button class="ckey op" data-key="+">+</button>
+      <button class="ckey op" data-key="−">−</button>
+      <button class="ckey" data-key="neg">±</button>
+      <button class="ckey" data-key="0">0</button>
+      <button class="ckey" data-key=".">.</button>
+      <button class="ckey eq" data-key="=">=</button>
     </div>
-    <p class="sheet-note" id="memNote" hidden>Memory set hai (M)</p>
+    <p class="sheet-note" id="memNote" hidden>M</p>
   </div>
 </div>
 
 <!-- Records overlay -->
 <div class="overlay" id="recOverlay" hidden>
-  <div class="sheet rec-sheet" role="dialog" aria-modal="true" aria-label="Diesel records">
-    <div class="sheet-head">
-      <strong>Diesel Record</strong>
-      <span class="sheet-head-actions">
-        <span class="sheet-user" id="recUserChip" hidden></span>
-        <button type="button" class="icon-btn" id="authLogoutBtn" hidden aria-label="Logout" title="Logout"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button>
-        <button type="button" class="sheet-close" id="closeRecords" aria-label="Band karein">✕</button>
-      </span>
-    </div>
+  <div class="sheet rec-sheet" role="region" aria-label="Diesel records">
     <div class="rec-body">
       <div class="warning" id="recSetupNote" hidden>
         Database setup pending — Supabase URL aur anon key config.js mein set karein.
         Tab tak records save ya list nahi honge. Converter aur calculator bilkul theek chal rahe hain.
       </div>
 
-      <p class="offline-badge" id="offlineBadge" hidden></p>
-
-      <div class="auth-box" id="authBox">
-        <div id="authLoggedOut">
-          <p class="auth-note">Login to save. Visitors view only. Admin creates accounts — get login from admin.</p>
-          <div class="form-grid">
-            <div>
-              <label class="field-label" for="authEmail">Email *</label>
-              <input type="email" id="authEmail" autocomplete="email" placeholder="Email">
-            </div>
-            <div>
-              <label class="field-label" for="authPassword">Password *</label>
-              <div class="input-wrap">
-                <input type="password" id="authPassword" autocomplete="current-password" placeholder="Password">
-                <button type="button" class="pw-toggle" id="authPwToggle" aria-label="Show password">👁️</button>
-              </div>
-            </div>
-          </div>
-          <div class="auth-actions">
-            <button type="button" class="save-btn" id="authLoginBtn">Login</button>
-          </div>
-          <p class="form-msg" id="authMsg" role="status"></p>
-        </div>
-        <div id="authNameSetup" hidden>
-          <p class="auth-note">Aapka real naam abhi set nahi hai — pehli dafa apna real naam likhein. Is ke baad yehi naam har record me auto aayega.</p>
-          <label class="field-label" for="authRealName">Apna Real Naam *</label>
-          <input type="text" id="authRealName" autocomplete="name" placeholder="Apna real naam">
-          <div class="auth-actions">
-            <button type="button" class="save-btn" id="authSaveNameBtn">Naam Save Karein</button>
-          </div>
-          <p class="form-msg" id="authNameMsg" role="status"></p>
-        </div>
-      </div>
-
       <form id="recForm" novalidate>
         <div class="form-grid">
           <div>
             <label class="field-label" for="recVehicle">Vehicle Number *</label>
-            <input type="text" id="recVehicle" autocomplete="off" placeholder="e.g. LHR-1234">
+            <input id="recVehicle" autocomplete="off" placeholder="e.g. LHR-1234">
           </div>
           <div>
             <label class="field-label" for="recDriver">Driver Name *</label>
-            <input type="text" id="recDriver" autocomplete="off" placeholder="Driver ka naam">
+            <input id="recDriver" autocomplete="off" placeholder="Driver ka naam">
           </div>
-          <div>
+          <div class="span2">
             <label class="field-label" for="recCompany">Company Name</label>
-            <input type="text" id="recCompany" autocomplete="off" placeholder="Diesel company">
+            <input id="recCompany" autocomplete="off" placeholder="Diesel company">
           </div>
           <div>
             <label class="field-label" for="recDate">Date *</label>
@@ -281,29 +220,39 @@
           </div>
           <div>
             <label class="field-label" for="recTemp">Temp (°C)</label>
-            <input type="number" id="recTemp" inputmode="decimal" step="any" placeholder="e.g. 25">
+            <input type="number" id="recTemp" min="-10" max="60" inputmode="decimal" step="any" placeholder="e.g. 25">
           </div>
           <div>
-            <label class="field-label" for="recDensity">Density (g/L)</label>
-            <input type="number" id="recDensity" inputmode="decimal" min="0" step="any" placeholder="e.g. 832">
+            <label class="field-label" for="recDensity">Density (kg/L)</label>
+            <input type="number" id="recDensity" inputmode="decimal" min="0.5" max="1.5" step="any" placeholder="0.832">
           </div>
         </div>
         <button type="submit" class="save-btn" id="recSaveBtn">Record Save Karein</button>
-        <button type="button" class="copy-btn" id="recCancelEditBtn" hidden>Edit Cancel Karein</button>
+        <button class="copy-btn" type="button" id="recCancelEditBtn" hidden>Edit Cancel Karein</button>
         <p class="form-msg" id="recMsg" role="status"></p>
       </form>
 
+    </div>
+  </div>
+</div>
+
+<!-- History page -->
+<div class="overlay" id="histOverlay" hidden>
+  <div class="sheet rec-sheet" role="region" aria-label="Diesel history">
+    <div class="rec-body">
+      <p class="offline-badge" id="offlineBadge" hidden></p>
+
       <div class="rec-tools">
         <div class="filter-row dl-row">
-          <button type="button" class="file-btn file-xls" id="recDownload" title="Excel" aria-label="Excel download karein"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h7l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="currentColor"/><path d="M13 2l5 5h-5z" fill="#fff" fill-opacity=".45"/><rect x="4" y="14" width="16" height="6" fill="#175c36"/><text x="12" y="18.5" text-anchor="middle" font-size="4.6" font-weight="700" fill="#fff">XLS</text></svg></button>
-          <button type="button" class="file-btn file-pdf" id="recReport" title="PDF" aria-label="PDF download karein"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h7l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="currentColor"/><path d="M13 2l5 5h-5z" fill="#fff" fill-opacity=".45"/><rect x="4" y="14" width="16" height="6" fill="#b91c1c"/><text x="12" y="18.5" text-anchor="middle" font-size="4.6" font-weight="700" fill="#fff">PDF</text></svg></button>
+          <button class="file-btn file-xls" id="recDownload" title="Excel" aria-label="Excel download karein"><b class="fb fb-x">XLS</b><span>Excel</span></button>
+          <button class="file-btn file-pdf" id="recReport" title="PDF" aria-label="PDF download karein"><b class="fb fb-p">PDF</b><span>PDF</span></button>
         </div>
-        <div class="filter-row" role="group" aria-label="Filter">
-          <button type="button" class="chip filter-chip chip-active" data-filter="all">All</button>
-          <button type="button" class="chip filter-chip" data-filter="weekly">Weekly</button>
-          <button type="button" class="chip filter-chip" data-filter="monthly">Monthly</button>
-          <button type="button" class="chip filter-chip" data-filter="yearly">Yearly</button>
-          <button type="button" class="chip filter-chip" data-filter="custom">Custom</button>
+        <div class="filter-row seg-row" role="group" aria-label="Filter">
+          <button class="chip filter-chip chip-active" data-filter="all">All</button>
+          <button class="chip filter-chip" data-filter="weekly">Weekly</button>
+          <button class="chip filter-chip" data-filter="monthly">Monthly</button>
+          <button class="chip filter-chip" data-filter="yearly">Yearly</button>
+          <button class="chip filter-chip" data-filter="custom">Custom</button>
         </div>
         <div class="custom-dates" id="customDates" hidden>
           <label class="field-label" for="customFrom">From</label>
@@ -312,20 +261,20 @@
           <input type="date" id="customTo">
         </div>
         <div id="monthPicker" hidden>
-          <p class="field-label">Month chunein — us month ke records dikhenge:</p>
-          <div class="picker-row" id="monthList" role="group" aria-label="Months"></div>
-          <p class="field-label">Year bhi sath chunein:</p>
-          <div class="picker-row" id="monthYearList" role="group" aria-label="Years for month"></div>
+          <p class="field-label picker-label">Month chunein</p>
+          <div class="picker-row month-grid" id="monthList" role="group" aria-label="Months"></div>
+          <p class="field-label picker-label">Year chunein</p>
+          <div class="picker-row year-grid" id="monthYearList" role="group" aria-label="Years for month"></div>
         </div>
         <div id="weekPicker" hidden>
-          <p class="field-label">Week chunein — us week ke records dikhenge:</p>
-          <div class="picker-row" id="weekList" role="group" aria-label="Weeks"></div>
+          <p class="field-label picker-label">Week chunein</p>
+          <div class="picker-row week-grid" id="weekList" role="group" aria-label="Weeks"></div>
         </div>
         <div id="yearPicker" hidden>
-          <p class="field-label">Year chunein — us year ke records dikhenge:</p>
-          <div class="picker-row" id="yearList" role="group" aria-label="Years"></div>
+          <p class="field-label picker-label">Year chunein</p>
+          <div class="picker-row year-grid" id="yearList" role="group" aria-label="Years"></div>
         </div>
-        <input type="search" id="recSearch" placeholder="Search: company, date, vehicle, receiver, driver…" autocomplete="off">
+        <input type="search" id="recSearch" aria-label="Records search karein" placeholder="Search record..." autocomplete="off">
       </div>
 
       <div class="totals-box" id="recTotals">
@@ -335,11 +284,71 @@
       </div>
 
       <div class="rec-list" id="recList" aria-label="Records list"></div>
+      <p class="form-msg" id="histMsg" role="status"></p>
     </div>
   </div>
 </div>
 
-<script src="./config.js"></script>
-<script src="./app.js"></script>
+<!-- Login page: sirf login, alag page -->
+<div class="overlay" id="loginOverlay" hidden>
+  <div class="sheet rec-sheet login-sheet" role="region" aria-label="Login">
+    <div class="rec-body login-body">
+      <div class="auth-box" id="authBox">
+        <h2 class="login-title">Login</h2>
+        <form id="authForm" novalidate><div id="authLoggedOut">
+          <p class="auth-note">Login to save. Visitors view only. Admin creates accounts — get login from admin.</p>
+          <div class="form-grid">
+            <div>
+              <label class="field-label" for="authEmail">Email *</label>
+              <input type="email" id="authEmail" autocomplete="username" autocapitalize="none" spellcheck="false" inputmode="email" placeholder="Email">
+            </div>
+            <div>
+              <label class="field-label" for="authPassword">Password *</label>
+              <div class="input-wrap">
+                <input type="password" id="authPassword" autocomplete="current-password" placeholder="Password">
+                <button type="button" class="pw-toggle" id="authPwToggle" aria-label="Show password">👁️</button>
+              </div>
+            </div>
+          </div>
+          <div class="auth-actions">
+            <button type="submit" class="save-btn" id="authLoginBtn">Login</button>
+          </div>
+          <p class="form-msg" id="authMsg" role="status"></p>
+        </div></form>
+        <div id="authNameSetup" hidden>
+          <p class="auth-note">Aapka real naam abhi set nahi hai — pehli dafa apna real naam likhein. Is ke baad yehi naam har record me auto aayega.</p>
+          <label class="field-label" for="authRealName">Apna Real Naam *</label>
+          <input id="authRealName" autocomplete="name" placeholder="Apna real naam">
+          <div class="auth-actions">
+            <button class="save-btn" id="authSaveNameBtn">Naam Save Karein</button>
+          </div>
+          <p class="form-msg" id="authNameMsg" role="status"></p>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div class="overlay pv-ov" id="recPreview" hidden>
+  <div class="sheet pv-sheet" role="dialog" aria-modal="true" aria-label="Record preview">
+    <div class="sheet-head"><strong>Record Preview</strong><button class="sheet-close" id="pvClose" aria-label="Band karein">✕</button></div>
+    <div class="pv-body" id="pvBody"></div>
+    <div class="pv-msg" id="pvMsg" aria-live="polite"></div>
+    <div class="pv-actions"><button class="pv-btn pv-dl" id="pvDownload">⬇ Download Pic</button><button class="pv-btn pv-sh" id="pvShare">↗ Share</button><button class="save-btn" id="pvEdit" hidden>Edit</button></div>
+  </div>
+</div>
+
+<nav class="bottom-nav" aria-label="Main">
+<button class="bnav-btn bnav-active" data-page="home" id="navHome"><i>⌂</i><span>Home</span></button>
+<button class="bnav-btn" data-page="record" id="openRecords"><i>✎</i><span>Record</span></button>
+<button class="bnav-btn" data-page="calc" id="openCalc"><i>▦</i><span>Calculator</span></button>
+<button class="bnav-btn" data-page="history" id="openHistory"><i>↺</i><span>History</span></button>
+</nav>
+<div id="notice" role="status" hidden></div>
+
+<dialog id="deleteBox"><form method="dialog"><h3>Delete record?</h3><p id="deleteInfo"></p><button value="cancel" autofocus>Cancel</button> <button value="ok" class="rec-del">Pakka delete</button></form></dialog>
+<script src="./config.js?v=59" integrity="sha256-fuFuIvekdMBysvodLkJdThdrGVejIgqRXU3MwdRu/Ak="></script>
+<script src="./app.js?v=59" integrity="sha256-abre5iXggXOxsmOw6EnX9SVGKUsi44sakD9Gt2WOjU4="></script>
 </body>
 </html>

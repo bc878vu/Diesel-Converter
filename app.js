@@ -1,24 +1,28 @@
 /* Diesel Converter — application logic.
    Hand-written expression engine only; no dynamic code execution
-   and no dialog APIs anywhere in this file. */
+   with no external runtime dependencies. */
 (function () {
   "use strict";
+  // v31: shared Supabase config — inner `var cfg` lines removed (see below).
+  var cfg = window.DIESEL_CONFIG || {};
+  var S = String, N = Number, P = parseFloat, PI = parseInt, M = Math; // v45: short alias (deploy size)
 
   /* ---------- small helpers ---------- */
   function isNum(x) { return typeof x === "number" && isFinite(x); }
   function toNum(v) {
     if (v === "" || v === null || v === undefined) return NaN;
-    var n = parseFloat(v);
+    var n = P(v);
     return isFinite(n) ? n : NaN;
   }
-  function fmt2(n) { return Number(n).toFixed(2); }
+  function fmt2(n) { return N(n).toFixed(2); }
+  function kgPerL(d){return N(d)>10?N(d)/1000:N(d);}
   function fmtDensity(d) {
-    var s = Number(d).toFixed(4);
-    return String(parseFloat(s));
+    var s = N(d).toFixed(4);
+    return S(P(s));
   }
   function fmtResult(x) {
     if (x === 0) return "0";
-    return String(parseFloat(Number(x).toPrecision(12)));
+    return S(P(N(x).toPrecision(12)));
   }
 
   /* ---------- density resolution (Step 1) ---------- */
@@ -62,7 +66,7 @@
           j += 1;
         }
         if (dots > 1) throw new CalcError("Bad number");
-        tokens.push({ type: "num", value: parseFloat(src.slice(i, j)) });
+        tokens.push({ type: "num", value: P(src.slice(i, j)) });
         i = j;
         continue;
       }
@@ -138,7 +142,7 @@
       var base = parsePostfix();
       if (eatOp("^")) {
         var exp = parseUnary(); // right-associative
-        var r = Math.pow(base, exp);
+        var r = M.pow(base, exp);
         if (!isFinite(r)) throw new CalcError("Result out of range");
         return r;
       }
@@ -148,7 +152,7 @@
       var v = parsePrimary();
       while (true) {
         if (eatOp("!")) {
-          if (v < 0 || Math.floor(v) !== v || v > 170) {
+          if (v < 0 || M.floor(v) !== v || v > 170) {
             throw new CalcError("Factorial needs a whole number 0-170");
           }
           var f = 1;
@@ -163,16 +167,16 @@
       return v;
     }
     function trig(name, x) {
-      var rad = angleMode === "DEG" ? x * Math.PI / 180 : x;
-      if (name === "sin") return Math.sin(rad);
-      if (name === "cos") return Math.cos(rad);
-      return Math.tan(rad);
+      var rad = angleMode === "DEG" ? x * M.PI / 180 : x;
+      if (name === "sin") return M.sin(rad);
+      if (name === "cos") return M.cos(rad);
+      return M.tan(rad);
     }
     function invTrig(name, x) {
       if (x < -1 || x > 1) throw new CalcError("Out of range for inverse trig");
-      var rad = name === "asin" ? Math.asin(x)
-        : name === "acos" ? Math.acos(x) : Math.atan(x);
-      return angleMode === "DEG" ? rad * 180 / Math.PI : rad;
+      var rad = name === "asin" ? M.asin(x)
+        : name === "acos" ? M.acos(x) : M.atan(x);
+      return angleMode === "DEG" ? rad * 180 / M.PI : rad;
     }
     function parsePrimary() {
       var t = next();
@@ -183,8 +187,8 @@
         return v;
       }
       if (t.type === "ident") {
-        if (t.value === "pi") return Math.PI;
-        if (t.value === "e") return Math.E;
+        if (t.value === "pi") return M.PI;
+        if (t.value === "e") return M.E;
         var fns = ["sin", "cos", "tan", "asin", "acos", "atan", "ln", "log", "sqrt"];
         if (fns.indexOf(t.value) !== -1) {
           if (!eatOp("(")) throw new CalcError("Function needs brackets");
@@ -198,14 +202,14 @@
           }
           if (t.value === "ln") {
             if (arg <= 0) throw new CalcError("ln needs a positive number");
-            return Math.log(arg);
+            return M.log(arg);
           }
           if (t.value === "log") {
             if (arg <= 0) throw new CalcError("log needs a positive number");
-            return Math.log10(arg);
+            return M.log10(arg);
           }
           if (arg < 0) throw new CalcError("Square root of a negative number");
-          return Math.sqrt(arg);
+          return M.sqrt(arg);
         }
       }
       throw new CalcError("Unexpected input");
@@ -230,9 +234,9 @@
   /* ---------- records helpers (pure) ---------- */
   function localISODate(d) {
     var y = d.getFullYear();
-    var m = String(d.getMonth() + 1);
+    var m = S(d.getMonth() + 1);
     if (m.length < 2) m = "0" + m;
-    var day = String(d.getDate());
+    var day = S(d.getDate());
     if (day.length < 2) day = "0" + day;
     return y + "-" + m + "-" + day;
   }
@@ -246,8 +250,8 @@
     return { from: localISODate(start), to: localISODate(end) };
   }
   function parseISODate(s) {
-    var parts = String(s || "").split("-");
-    return new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+    var parts = S(s || "").split("-");
+    return new Date(PI(parts[0], 10), PI(parts[1], 10) - 1, PI(parts[2], 10));
   }
   function addDaysISO(s, days) {
     var d = parseISODate(s);
@@ -264,12 +268,6 @@
     "July", "August", "September", "October", "November", "December"];
   var MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
     "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  function monthLabel(yyyymm) {
-    var parts = String(yyyymm || "").split("-");
-    var m = parseInt(parts[1], 10);
-    if (!m || m < 1 || m > 12) return yyyymm;
-    return MONTH_NAMES[m - 1] + " " + parts[0];
-  }
   function weekLabel(startISO) {
     var endISO = addDaysISO(startISO, 6);
     var a = parseISODate(startISO);
@@ -295,7 +293,7 @@
       });
     } else if (mode === "yearly") {
       var year = (selected && selected.year) ||
-        String((now || new Date()).getFullYear());
+        S((now || new Date()).getFullYear());
       return records.filter(function (r) {
         return (r.record_date || "").slice(0, 4) === year;
       });
@@ -313,11 +311,11 @@
   }
   function searchRecords(records, q) {
     if (!q) return records.slice();
-    var needle = String(q).toLowerCase();
+    var needle = S(q).toLowerCase();
     return records.filter(function (r) {
       var hay = [r.company_name, r.record_date, r.vehicle_number,
-        r.receiver_name, r.driver_name]
-        .map(function (v) { return String(v || "").toLowerCase(); })
+        r.receiver_name, r.saved_by_name, r.driver_name]
+        .map(function (v) { return S(v || "").toLowerCase(); })
         .join(" ");
       return hay.indexOf(needle) !== -1;
     });
@@ -326,8 +324,8 @@
     var litres = 0;
     var kg = 0;
     records.forEach(function (r) {
-      litres += parseFloat(r.diesel_litres) || 0;
-      kg += parseFloat(r.diesel_kg) || 0;
+      litres += P(r.diesel_litres) || 0;
+      kg += P(r.diesel_kg) || 0;
     });
     return { litres: litres, kg: kg, count: records.length };
   }
@@ -335,20 +333,20 @@
     // v24: "2026-11-19" -> Excel serial 46345 (days since 1899-12-30).
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
     if (!m) return null;
-    return Math.round(Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86400000) + 25569;
+    return M.round(Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86400000) + 25569;
   }
   function xlsxTimeFrac(t) {
     // v24: "20:00:00" (ya "20:00") -> 0.8333... (din ka hissa).
-    var p = String(t || "").split(":");
+    var p = S(t || "").split(":");
     if (p.length < 2 || isNaN(+p[0]) || isNaN(+p[1])) return null;
     return ((+p[0]) * 3600 + (+p[1]) * 60 + (+p[2] || 0)) / 86400;
   }
   function fmtCsvNum(n) {
     // Template shows whole numbers without decimals (5000, not 5000.00)
-    return String(Math.round((parseFloat(n) || 0) * 100) / 100);
+    return S(M.round((P(n) || 0) * 100) / 100);
   }
   function escXml(v) {
-    return String(v === null || v === undefined ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    return S(v === null || v === undefined ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").split('"').join("&quot;");
   }
   var XLSX_CRC_TABLE = (function () {
     var t = [], c, n, k;
@@ -393,12 +391,12 @@
   // builders call this, on a COPY, so recShown/list never change.
   function sortRowsAsc(rows) {
     function tkey(r) {
-      var d = String(r.record_date || "");
-      var t = String(r.record_time || "");
+      var d = S(r.record_date || "");
+      var t = S(r.record_time || "");
       var p = t ? t.split(":") : ["00", "00", "00"];
       while (p.length < 3) p.push("00");
       t = p.map(function (x) { return ("0" + (x || "00")).slice(-2); }).join(":");
-      return d + " " + t + " " + String(r.created_at || "");
+      return d + " " + t + " " + S(r.created_at || "");
     }
     return rows.slice().sort(function (a, b) {
       var ka = tkey(a), kb = tkey(b);
@@ -426,7 +424,9 @@
     function formulaCell(ref, style, formula, cached) { return "<c r=\"" + ref + "\" s=\"" + style + "\"><f>" + formula + "</f><v>" + cached + "</v></c>"; }
     function emptyCell(ref, style) { return "<c r=\"" + ref + "\" s=\"" + style + "\"/>"; }
     var sheetRows = [], i, j;
-    var titleRow = "<row r=\"1\" spans=\"1:10\" ht=\"30\" customHeight=\"1\">" + strCell("A1", 5, "Incoming Diesel ");
+    // v42: Excel format disturb NAHI — wahi title row, sirf text
+    // company + report title; print titles (rows 1-3) har page repeat.
+    var titleRow = "<row r=\"1\" spans=\"1:10\" ht=\"30\" customHeight=\"1\">" + strCell("A1", 5, "Future Fashion (Pvt.) Ltd, Lahore — Diesel Incoming Stock Register");
     for (i = 1; i < 10; i++) titleRow += emptyCell(cols[i] + "1", 5);
     sheetRows.push(titleRow + "</row>");
     var h2 = ["Date", "Time", "Vehicle", "Driver", "Company", "Receiver"];
@@ -450,9 +450,9 @@
         strCell("C" + rr, 2, r.vehicle_number || "") +
         strCell("D" + rr, 2, r.driver_name || "") +
         strCell("E" + rr, 2, r.company_name || "") +
-        strCell("F" + rr, 2, r.receiver_name || r.saved_by_name || "") +
+        strCell("F" + rr, 2, r.receiver_name || (r.vehicle_number ? r.saved_by_name : "") || "") +
         strCell("G" + rr, 2, r.diesel_temperature == null ? "" : fmtCsvNum(r.diesel_temperature) + "°C") +
-        (r.diesel_density_g_per_l == null ? strCell("H" + rr, 2, "") : numCell("H" + rr, 8, fmtCsvNum(r.diesel_density_g_per_l))) +
+        (r.diesel_density_g_per_l == null ? strCell("H" + rr, 2, "") : numCell("H" + rr, 8, kgPerL(r.diesel_density_g_per_l).toFixed(3))) +
         numCell("I" + rr, 2, fmtCsvNum(r.diesel_litres)) +
         numCell("J" + rr, 2, fmtCsvNum(r.diesel_kg)) + "</row>");
     });
@@ -483,6 +483,7 @@
       + "<mergeCells count=\"9\"><mergeCell ref=\"A1:J1\"/><mergeCell ref=\"G2:J2\"/><mergeCell ref=\"F2:F3\"/><mergeCell ref=\"E2:E3\"/><mergeCell ref=\"D2:D3\"/><mergeCell ref=\"C2:C3\"/><mergeCell ref=\"B2:B3\"/><mergeCell ref=\"A2:A3\"/><mergeCell ref=\"A" + totalRow + ":H" + totalRow + "\"/></mergeCells>"
       + "<pageMargins left=\"0.7\" right=\"0.7\" top=\"0.75\" bottom=\"0.75\" header=\"0.3\" footer=\"0.3\"/>"
       + "<pageSetup orientation=\"landscape\" fitToWidth=\"1\" fitToHeight=\"0\"/>"
+      + "<headerFooter><oddFooter>&amp;CPage &amp;P of &amp;N</oddFooter></headerFooter>"
       + "</worksheet>";
     var bSides = ["0000", "1111", "1011", "0011", "1110", "1101", "0111"];
     var bNames = ["left", "right", "top", "bottom"];
@@ -529,6 +530,7 @@
     var workbookXml = XH
       + "<workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">"
       + "<sheets><sheet name=\"Diesel Records\" sheetId=\"1\" r:id=\"rId1\"/></sheets>"
+      + "<definedNames><definedName name=\"_xlnm.Print_Titles\" localSheetId=\"0\">'Diesel Records'!$1:$3</definedName></definedNames>"
       + "</workbook>";
     var workbookRels = XH
       + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
@@ -553,7 +555,7 @@
       + "</Types>";
     var coreXml = XH
       + "<cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\">"
-      + "<dc:title>Incoming Diesel</dc:title><dc:creator>Diesel Converter</dc:creator>"
+      + "<dc:title>Diesel Incoming Stock Register</dc:title><dc:creator>Diesel Converter</dc:creator>"
       + "</cp:coreProperties>";
     var appXml = XH
       + "<Properties xmlns=\"http://schemas.openxmlformats.org/officeDocument/2006/extended-properties\">"
@@ -576,7 +578,143 @@
   if (typeof document === "undefined") return;
 
   /* ================= DOM application ================= */
-  var $ = function (id) { return document.getElementById(id); };
+  var D = document; // v35: short aliases (deploy size), same objects
+  var nav = navigator, LS = localStorage;
+  var $ = function (id) { return D.getElementById(id); };
+  function el(tag) { return D.createElement(tag); }
+  function on(elm, fn) { elm.addEventListener("click", fn); }
+  /* v50: Easy-Khata structure — top navbar + bottom nav pages.
+     Phone back: preview pehle band, warna kisi page se Home, app band nahi.
+     Page switch (non-home se non-home) replaceState, taake back hamesha Home. */
+  var curPage = "home", loginFrom = "home";
+
+  var noticeTimer, afterBack, focusBefore, menuClosing;
+  function notice(t) {
+    clearTimeout(noticeTimer);
+    $("notice").textContent=t; $("notice").hidden=false;
+    noticeTimer=setTimeout(function(){ $("notice").hidden=true; },3500);
+  }
+  function state(layer) {return {v:curPage,from:loginFrom,layer:layer||""};}
+  function navPush(layer) {
+    focusBefore=D.activeElement;
+    history.pushState(state(layer),"");
+    (layer==="pv"?$("pvClose"):$("setMenu").querySelector("button")).focus();
+  }
+  function backThen(fn) {
+    if (afterBack) return;
+    afterBack=fn;
+    history.back();
+    // popstate na aaye to bhi fn chale — warna afterBack atka rehta tha
+    // aur saare button freeze ho jate thay (v58 menu freeze fix).
+    setTimeout(function(){if(afterBack===fn){afterBack=null;fn();}},400);
+  }
+  function closeSet() {
+    $("setMenu").hidden=true;
+    $("navSettings").setAttribute("aria-expanded","false");
+  }
+  function closeMenu(){
+    if ($("setMenu").hidden) return;
+    closeSet();
+    if (history.state&&history.state.layer==="menu"){
+      // layer foran clear karo taake tab/login click atke nahi;
+      // popstate aaye to menuClosing use ignore karega (page undo nahi).
+      menuClosing=true;
+      history.replaceState(state(),"");
+      history.back();
+      setTimeout(function(){menuClosing=false;},400);
+    }
+  }
+  function toggleMenu(){
+    if (!$("setMenu").hidden) return closeMenu();
+    if (!$("recPreview").hidden) return backThen(toggleMenu);
+    renderQueue();
+    $("setMenu").hidden=false;
+    $("navSettings").setAttribute("aria-expanded","true");
+    navPush("menu");
+  }
+  D.addEventListener("keydown",function(e){
+    if(e.key!=="Tab") return;
+    var panel=!$("setMenu").hidden?$("setMenu"):!$("recPreview").hidden?$("recPreview"):null;
+    if(!panel) return;
+    var buttons=Array.from(panel.querySelectorAll("button")).filter(function(b){return b.offsetWidth&&!b.disabled;});
+    var first=buttons[0],last=buttons[buttons.length-1];
+    if(!panel.contains(D.activeElement)||(e.shiftKey?D.activeElement===first:D.activeElement===last)){
+      e.preventDefault(); (e.shiftKey?last:first).focus();
+    }
+  });
+  function setPage(pg) {
+    if(curPage==="login"&&pg!=="login"){
+      $("authPassword").value="";
+      if($("authPassword").type==="text")$("authPwToggle").click();
+    }
+    curPage = pg;
+    $("pageHome").hidden = pg !== "home";
+    $("calcOverlay").hidden = pg !== "calc";
+    $("recOverlay").hidden = pg !== "record";
+    $("histOverlay").hidden = pg !== "history";
+    $("loginOverlay").hidden = pg !== "login";
+    $("navTitle").textContent = { record: "Diesel Record", calc: "Calculator", history: "History", login: "Login" }[pg] || "Diesel Converter";
+    D.querySelectorAll(".bnav-btn").forEach(function (b) {
+      b.classList.toggle("bnav-active", b.getAttribute("data-page") === pg);
+    });
+    closeSet();
+    if (pg === "calc") calcRender();
+    if (pg === "record" || pg === "history") prepRecords();
+    else stopRecordSync();
+
+    D.querySelectorAll(".bnav-btn").forEach(function(b){
+      if(b.dataset.page===pg)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");
+    });
+  }
+  function showPage(pg) {
+    if(history.state && history.state.layer) return backThen(function(){
+      if(history.state&&history.state.layer)history.replaceState(state(),"");
+      showPage(pg);
+    });
+    if(pg===curPage)return;
+    if(curPage==="login" || (pg==="home" && curPage!=="home")) {
+      // popstate aaye ya timeout fallback — dono par page lazmi badle,
+      // warna Home button atka rehta tha (v58).
+      return backThen(function(){
+        if(curPage!==pg){setPage(pg);history.replaceState(state(),"");}
+      });
+    }
+    var push=curPage==="home"||pg==="login";
+    setPage(pg);
+    history[push?"pushState":"replaceState"](state(),"");
+  }
+  D.querySelectorAll(".bnav-btn").forEach(function(b){on(b,function(){showPage(b.dataset.page);});});
+  on($("navSettings"),function(ev){ev.stopPropagation();toggleMenu();});
+  on(D,function(ev){
+    if(!$("setMenu").hidden&&!ev.target.closest("#setMenu"))closeMenu();
+  });
+  function openLogin() {
+    if (curPage !== "login") loginFrom = curPage;
+    showPage("login");
+    if (!authSession) authMsg("", true);
+    // Phone par auto-focus keyboard khol kar layout hila deta tha; sirf desktop.
+    if (window.matchMedia && matchMedia("(pointer:fine)").matches) {
+      setTimeout(function () { $(authSession ? "authRealName" : "authEmail").focus(); }, 60);
+    }
+  }
+  function navAuthTap() {
+    closeMenu();
+    if (authSession) { doLogout(); return; }
+    openLogin();
+  }
+  on($("navAuth"), function (ev) {
+    ev.stopPropagation();
+    if (authSession) return toggleMenu();
+    navAuthTap();
+  });
+  on($("setAuth"), navAuthTap);
+  on($("setCalcClear"), function () {
+    closeMenu();
+    if(!confirm("Calculator history clear karein?"))return;
+    calcHistory = []; calcHistSave(); calcRender();
+    $("setCalcClearTxt").textContent = "History Clear ho gayi ✓";
+    setTimeout(function () { $("setCalcClearTxt").textContent = "Calculator History Clear"; }, 1600);
+  });
 
   /* ----- converter state ----- */
   var density = 0.832;
@@ -628,13 +766,13 @@
   }
 
   function syncDensityDisplays() {
-    if (document.activeElement !== directEl) {
+    if (D.activeElement !== directEl) {
       directEl.value = fmtDensity(density);
     }
     var chips = presetChipsEl.querySelectorAll(".chip");
     chips.forEach(function (c) {
-      var pv = parseFloat(c.getAttribute("data-density"));
-      if (Math.abs(pv - density) < 0.0005) c.classList.add("chip-active");
+      var pv = P(c.getAttribute("data-density"));
+      if (M.abs(pv - density) < 0.0005) c.classList.add("chip-active");
       else c.classList.remove("chip-active");
     });
   }
@@ -670,7 +808,7 @@
   sampleLitresEl.addEventListener("input", applySample);
   sampleKgEl.addEventListener("input", applySample);
   directEl.addEventListener("input", function () { applyDirect(directEl.value); });
-  presetChipsEl.addEventListener("click", function (ev) {
+  on(presetChipsEl, function (ev) {
     var btn = ev.target.closest(".chip");
     if (!btn) return;
     applyDirect(btn.getAttribute("data-density"));
@@ -678,9 +816,9 @@
   $("firstInput").addEventListener("input", renderConverters);
   $("secondInput").addEventListener("input", renderConverters);
 
-  $("swapFirst").addEventListener("click", function () {
+  on($("swapFirst"), function () {
     // Carry the currently displayed result over as the new input.
-    var carried = isNum(lastFirstResult) ? Number(lastFirstResult).toFixed(2) : "";
+    var carried = isNum(lastFirstResult) ? N(lastFirstResult).toFixed(2) : "";
     firstMode = firstMode === "L2K" ? "K2L" : "L2K";
     $("swapFirst").setAttribute("aria-pressed", firstMode === "K2L" ? "true" : "false");
     $("firstInput").value = carried;
@@ -693,27 +831,27 @@
       btn.textContent = "Copied!";
       setTimeout(function () { btn.textContent = old; }, 1500);
     }
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text, done); });
+    if (nav.clipboard && nav.clipboard.writeText) {
+      nav.clipboard.writeText(text).then(done, function () { fallbackCopy(text, done); });
     } else {
       fallbackCopy(text, done);
     }
   }
   function fallbackCopy(text, done) {
-    var ta = document.createElement("textarea");
+    var ta = el("textarea");
     ta.value = text;
     ta.style.position = "fixed";
     ta.style.opacity = "0";
-    document.body.appendChild(ta);
+    D.body.appendChild(ta);
     ta.select();
-    try { document.execCommand("copy"); } catch (e) { /* ignore */ }
-    document.body.removeChild(ta);
+    try { D.execCommand("copy"); } catch (e) { /* ignore */ }
+    D.body.removeChild(ta);
     done();
   }
-  $("copyFirst").addEventListener("click", function () {
+  on($("copyFirst"), function () {
     copyText($("firstFormula").textContent, $("copyFirst"));
   });
-  $("copySecond").addEventListener("click", function () {
+  on($("copySecond"), function () {
     copyText($("secondFormula").textContent, $("copySecond"));
   });
 
@@ -726,7 +864,15 @@
   var calcAngle = "DEG";
   var calcInv = false;
   var calcMemory = 0;
-  var calcHistory = [];
+  var calcHistory = (readJSON("diesel_calc_history_v1") || []).filter(function (h) {
+    return h && h.expr && h.result;
+  }).slice(0, 50);
+  function calcHistSave() { storeJSON("diesel_calc_history_v1", calcHistory); }
+  function calcError() {
+    calcPreviewEl.textContent = "Error — hisaab check karein";
+    calcPreviewEl.style.fontSize = "";
+    calcPreviewEl.classList.add("calc-error");
+  }
   var calcLastResult = null;
 
   function calcRender() {
@@ -739,6 +885,10 @@
       } catch (e) { preview = ""; }
     }
     calcPreviewEl.textContent = preview;
+    calcPreviewEl.classList.remove("calc-error");
+    // v44: lambi numbers display se bahar na jayein — font auto-shrink.
+    calcExprEl.style.fontSize = calcExpr.length > 28 ? "1rem" : calcExpr.length > 18 ? "1.25rem" : "";
+    calcPreviewEl.style.fontSize = preview.length > 24 ? "1.35rem" : preview.length > 16 ? "1.8rem" : "";
     $("degBtn").textContent = calcAngle;
     $("degBtn").classList.toggle("toggle-on", calcAngle === "RAD");
     $("invBtn").classList.toggle("toggle-on", calcInv);
@@ -746,12 +896,13 @@
     $("cosBtn").textContent = calcInv ? "acos" : "cos";
     $("tanBtn").textContent = calcInv ? "atan" : "tan";
     $("memNote").hidden = calcMemory === 0;
+    $("calcHistClear").hidden = !calcHistory.length;
     calcHistoryEl.innerHTML = "";
     calcHistory.forEach(function (h) {
-      var b = document.createElement("button");
+      var b = el("button");
       b.type = "button";
       b.textContent = h.expr + " = " + h.result;
-      b.addEventListener("click", function () {
+      on(b, function () {
         calcExpr = h.expr;
         calcRender();
       });
@@ -777,6 +928,10 @@
     }
     calcExpr += "-";
   }
+  on($("calcHistClear"), function () {
+    if(!confirm("Calculator history clear karein?"))return;
+    calcHistory = []; calcHistSave(); calcRender();
+  });
   function calcPress(key) {
     if (key === "clear") { calcExpr = ""; calcPreviewEl.textContent = ""; calcRender(); return; }
     if (key === "back") { calcExpr = calcExpr.slice(0, -1); calcRender(); return; }
@@ -786,18 +941,17 @@
         var v = evaluateExpression(calcExpr, calcAngle);
         var r = fmtResult(v);
         calcHistory.unshift({ expr: calcExpr, result: r });
-        calcHistory = calcHistory.slice(0, 5);
+        calcHistory = calcHistory.slice(0, 50);
+        calcHistSave();
         calcLastResult = v;
         calcExpr = r;
         calcPreviewEl.textContent = "= " + r;
-      } catch (e) {
-        calcPreviewEl.textContent = "Error — hisaab check karein";
-      }
+      } catch (e) { calcError(); }
       calcRender();
       // Keep the error text visible after render cleared the preview.
       if (calcPreviewEl.textContent === "" && calcExpr) {
         try { evaluateExpression(calcExpr, calcAngle); }
-        catch (e) { calcPreviewEl.textContent = "Error — hisaab check karein"; }
+        catch (e) { calcError(); }
       }
       return;
     }
@@ -831,20 +985,14 @@
     calcExpr += key;
     calcRender();
   }
-  $("calcGrid").addEventListener("click", function (ev) {
+  on($("calcGrid"), function (ev) {
     var btn = ev.target.closest(".ckey");
     if (!btn) return;
     calcPress(btn.getAttribute("data-key"));
   });
-  function openCalc() { calcOverlay.hidden = false; calcRender(); }
-  function closeCalc() { calcOverlay.hidden = true; maybeAutoReload(); }
-  $("openCalc").addEventListener("click", openCalc);
-  $("closeCalc").addEventListener("click", closeCalc);
-  calcOverlay.addEventListener("click", function (ev) {
-    if (ev.target === calcOverlay) closeCalc();
-  });
-  document.addEventListener("keydown", function (ev) {
-    if (calcOverlay.hidden) return;
+  function closeCalc() { showPage("home"); }
+  D.addEventListener("keydown", function (ev) {
+    if (calcOverlay.hidden || !$("setMenu").hidden || (ev.key==="Enter" && ev.target.closest("button"))) return;
     var k = ev.key;
     if (k >= "0" && k <= "9") { calcPress(k); return; }
     if (k === ".") { calcPress("."); return; }
@@ -858,7 +1006,7 @@
     if (k === "!") { calcPress("!"); return; }
     if (k === "Enter" || k === "=") { ev.preventDefault(); calcPress("="); return; }
     if (k === "Backspace") { calcPress("back"); return; }
-    if (k === "Escape") { closeCalc(); }
+    
   });
 
   /* ----- records ----- */
@@ -879,6 +1027,13 @@
   var recSelectedWeek = "";
   var recSelectedYear = "";
   var editingRecordId = null;
+  // v31: admin kisi aur ka record edit kare to uska receiver/saved-by
+  // naam mehfooz rahe — edOrig me asal record, edAdm = admin-edit-other.
+  var edOrig = null;
+  var edAdm = false;
+  // v30: KG auto-calc — Litres/Density badle to KG khud ban jaye; haath
+  // se likha KG hamesha jeetega (kgT = user ne KG khud likha).
+  var kgT = false;
 
   /* ----- offline: cache + outbox (v16) -----
      Records cache: aakhri server list localStorage me (visitor ke liye
@@ -892,23 +1047,27 @@
   var REC_CACHE_KEY = "diesel_records_cache_v1";
   var REC_OUTBOX_KEY = "diesel_outbox_v1";
   function storeJSON(key, val) {
-    try { window.localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* storage optional */ }
+    try { LS.setItem(key, JSON.stringify(val)); } catch (e) { /* storage optional */ }
   }
   function readJSON(key) {
     try {
-      var raw = window.localStorage.getItem(key);
+      var raw = LS.getItem(key);
       return raw ? JSON.parse(raw) : null;
     } catch (e) { return null; }
   }
   function newClientId() {
     if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
-    var h = function () { return Math.floor((1 + Math.random()) * 0x10000).toString(16).slice(1); };
+    var h = function () { return M.floor((1 + M.random()) * 0x10000).toString(16).slice(1); };
     return h() + h() + "-" + h() + "-4" + h().slice(1) + "-" + h() + "-" + h() + h() + h();
   }
   var recOutbox = readJSON(REC_OUTBOX_KEY) || [];
   var serverRecords = []; // aakhri server list (cache ya fetch se)
   var outboxBusy = false;
-  function saveOutbox() { storeJSON(REC_OUTBOX_KEY, recOutbox); updateOfflineBadge(); }
+  function saveOutbox() {
+    try{LS.setItem(REC_OUTBOX_KEY,JSON.stringify(recOutbox));}
+    catch(e){notice("Storage full! Pending changes sirf is tab mein hain. Tab band na karein.");}
+    updateOfflineBadge();renderQueue();
+  }
   function saveRecCache() { storeJSON(REC_CACHE_KEY, { savedAt: Date.now(), rows: serverRecords }); }
   function loadRecCache() {
     var c = readJSON(REC_CACHE_KEY);
@@ -918,7 +1077,7 @@
     var el = $("offlineBadge");
     if (!el) return;
     var n = recOutbox.length;
-    if (!navigator.onLine) {
+    if (!nav.onLine) {
       el.hidden = false;
       el.textContent = n ? ("Offline • Sync pending (" + n + ")")
         : "Offline — internet nahi hai";
@@ -939,7 +1098,7 @@
     recOutbox.forEach(function (op) {
       var i, found = -1;
       for (i = 0; i < base.length; i += 1) {
-        if (String(base[i].id) === String(op.id)) { found = i; break; }
+        if (S(base[i].id) === S(op.id)) { found = i; break; }
       }
       if (op.kind === "create") {
         if (found === -1) {
@@ -956,10 +1115,30 @@
     });
     allRecords = base;
   }
-  function queueOp(op) {
+  function rejected(code){return code>=400&&code<500&&![401,408,429].includes(code);}
+  function renderQueue(){
+    var q=$("queue");q.replaceChildren();
+    recOutbox.forEach(function(op){
+      if(op.actor&&(!authSession||op.actor!==authSession.user.id)){var info=el("p");info.textContent="Pending • original account se login karein.";q.appendChild(info);return;}
+      var line=el("p"), retry=el("button"), discard=el("button");
+      line.textContent=[op.kind,op.row&&op.row.vehicle_number||op.id,op.lastError||"Pending"].join(" • ");
+      retry.textContent="Retry";discard.textContent="Discard";
+      retry.disabled=discard.disabled=outboxBusy||!authSession||!!(op.actor&&op.actor!==authSession.user.id);
+      on(retry,function(){op.blocked=false;op.nextRetry=0;saveOutbox();flushOutbox(true).then(loadRecords);});
+      on(discard,function(){
+        if(outboxBusy||!confirm("Pending change discard karein? "+line.textContent))return;
+        recOutbox=recOutbox.filter(function(x){return x!==op;});
+        saveOutbox();applyOutboxToList();renderPickers();renderRecList();
+      });
+      q.append(line,retry,discard);
+    });
+  }
+  function queueOp(op,status) {
+    op.blocked=rejected(status); op.lastError=status?"HTTP "+status:null;
+
     // Coalesce: ek hi record par pehle se queued op ho to merge karein.
     var existing = null;
-    recOutbox.forEach(function (o) { if (String(o.id) === String(op.id)) existing = o; });
+    recOutbox.forEach(function (o) { if (S(o.id) === S(op.id)) existing = o; });
     if (existing) {
       if (op.kind === "delete" && existing.kind === "create") {
         // Server par gaya hi nahi tha — create op hi hata dein.
@@ -973,7 +1152,7 @@
         // aur pending row apni Edit/Delete kho deta.
         existing.row = Object.assign({}, existing.row, op.row, { id: existing.id });
         existing.at = op.at || new Date().toISOString();
-        existing.nextRetry = 0;
+        existing.nextRetry = 0;existing.blocked=op.blocked;existing.lastError=op.lastError;
         saveOutbox();
         return "merged";
       }
@@ -983,16 +1162,20 @@
     }
     op.at = op.at || new Date().toISOString();
     op.nextRetry = 0;
-    op.lastError = null;
+
     recOutbox.push(op);
     saveOutbox();
     return "queued";
+  }
+  var writing=false;
+  function sendOrMerge(op){
+    return recOutbox.some(function(o){return o.id===op.id;})?Promise.resolve({failed:true,status:0}):trySendOp(op);
   }
   function trySendOp(op) {
     // Ek op server ko bhejne ki koshish. Resolve: {failed:false} ya
     // {failed:true, status} — status 0 = network failure, 409 (create
     // pehle se maujood) = kamyabi. Offline ho to koi network call nahi.
-    if (!navigator.onLine) return Promise.resolve({ failed: true, status: 0 });
+    if (!nav.onLine) return Promise.resolve({ failed: true, status: 0 });
     var req;
     if (op.kind === "create") {
       req = recApi("/diesel_records", {
@@ -1010,13 +1193,26 @@
       });
     } else {
       req = recApi("/diesel_records?id=eq." + encodeURIComponent(op.id), {
-        method: "DELETE",
+        method: "DELETE", prefer:"return=representation",
         authToken: authSession.access_token
       });
     }
     return req.then(function (res) {
-      if (res.ok) return { failed: false };
-      if (res.status === 409 && op.kind === "create") return { failed: false };
+      if(res.ok)return res.json().then(function(rows){
+        return Array.isArray(rows)&&rows.some(function(r){return S(r.id)===S(op.id);})?{failed:false}:{failed:true,status:403};
+      });
+      if(res.status===409&&op.kind==="create"){
+        return recApi("/diesel_records?id=eq."+encodeURIComponent(op.id)+"&select=*").then(function(check){
+          if(!check.ok)return {failed:true,status:409};
+          return check.json().then(function(rows){
+            var same=rows.length===1&&Object.keys(op.row).every(function(k){
+              var a=rows[0][k],b=op.row[k];
+              return a===b||(k==="record_time"&&a&&b&&a.slice(0,5)===b.slice(0,5));
+            });
+            return same?{failed:false}:{failed:true,status:409};
+          });
+        });
+      }
       return { failed: true, status: res.status };
     }).catch(function () { return { failed: true, status: 0 }; });
   }
@@ -1028,7 +1224,7 @@
     // fori try karta hai — ye asli state change hai; 3s cycle (force
     // nahi) backoff ka ehtram karta hai taake failing server ko na kootay.
     if (!recConfigured || !authSession || !authSession.access_token) return Promise.resolve(false);
-    if (!navigator.onLine || outboxBusy || !recOutbox.length) return Promise.resolve(false);
+    if (!nav.onLine || writing || outboxBusy || !recOutbox.length) return Promise.resolve(false);
     var now = Date.now();
     var earliest = Infinity;
     recOutbox.forEach(function (op) { if ((op.nextRetry || 0) < earliest) earliest = op.nextRetry || 0; });
@@ -1037,37 +1233,41 @@
     var done = 0;
     function step() {
       if (!recOutbox.length) return Promise.resolve(done);
-      var op = recOutbox[0];
+      if(!authSession)return Promise.resolve(done);
+      var op=recOutbox.find(function(o){return !o.blocked&&(!o.actor||o.actor===authSession.user.id)&&(force||!(o.nextRetry>Date.now()));});
+      if(!op)return Promise.resolve(done);
+      var sent=JSON.stringify(op);
       if (!force && Date.now() < (op.nextRetry || 0)) return Promise.resolve(done);
       return trySendOp(op).then(function (r) {
         if (!r.failed) {
-          recOutbox.shift();
+          if(JSON.stringify(op)!==sent){if(op.kind==="create")op.kind="update";saveOutbox();return step();}
+          recOutbox=recOutbox.filter(function(o){return o!==op;});
           done += 1;
           saveOutbox();
           return step();
         }
         if (r.status && r.status >= 400 && r.status < 500) {
+          op.blocked=rejected(r.status);
           op.lastError = "HTTP " + r.status;
           op.nextRetry = Date.now() + 5 * 60 * 1000;
-          recMsg("Database ne record reject kiya (HTTP " + r.status + ") — record queue mein mehfooz hai, admin se SQL check karwayein.", false);
+          dbRej(r.status);
         } else {
           op.lastError = r.status ? ("HTTP " + r.status) : "network";
           op.nextRetry = Date.now() + 30000;
           recMsg("Sync ruk gaya — internet aate hi dobara hoga.", false);
         }
         saveOutbox();
-        return done;
+        return op.blocked?step():done;
       });
     }
     return step().then(function (n) {
-      outboxBusy = false;
+      outboxBusy = false;renderQueue();
       updateOfflineBadge();
       return n > 0;
     });
   }
 
   function recApi(path, options) {
-    var cfg = window.DIESEL_CONFIG;
     var token = (options && options.authToken) || cfg.SUPABASE_ANON_KEY;
     var headers = {
       apikey: cfg.SUPABASE_ANON_KEY,
@@ -1084,14 +1284,14 @@
   /* ----- auth: registered users only can save ----- */
   var authSession = null;
   try {
-    var stored = window.localStorage.getItem("diesel_auth");
+    var stored = LS.getItem("diesel_auth");
     if (stored) authSession = JSON.parse(stored);
   } catch (e) { authSession = null; }
   function authSaveSession(session) {
     authSession = session || null;
     try {
-      if (session) window.localStorage.setItem("diesel_auth", JSON.stringify(session));
-      else window.localStorage.removeItem("diesel_auth");
+      if (session) LS.setItem("diesel_auth", JSON.stringify(session));
+      else LS.removeItem("diesel_auth");
     } catch (e) { /* storage optional */ }
   }
   function authName() {
@@ -1102,12 +1302,19 @@
   function authHasRealName() {
     if (!authSession || !authSession.user) return false;
     var meta = authSession.user.user_metadata || {};
-    return !!(meta.full_name && String(meta.full_name).trim());
+    return !!(meta.full_name && S(meta.full_name).trim());
   }
   function isOwnRecord(r) {
     return !!(authSession && authSession.user && r.owner_id &&
-      String(r.owner_id) === String(authSession.user.id));
+      S(r.owner_id) === S(authSession.user.id));
   }
+  // v31: admin (config ADMIN_EMAIL) — har record edit/delete kar sakta.
+  function isAdmin() {
+    var u = authSession && authSession.user;
+    return !!(u && u.email && u.email.toLowerCase() === (cfg.ADMIN_EMAIL || "").toLowerCase());
+  }
+  function canEdit(r) { return isOwnRecord(r) || isAdmin(); }
+  function dbRej(s) { notice("HTTP "+s+" — permissions ya data check karein. Settings mein pending changes dekhein."); recMsg("Database ne record reject kiya (HTTP " + s + ") — record queue mein mehfooz hai, admin se SQL check karwayein.", false); }
   function displaySavedBy(r) {
     // Old records saved before the real name was set carry the email
     // as saved_by_name. Once the owner sets his real name, show that
@@ -1121,11 +1328,13 @@
   }
   function cancelEdit() {
     editingRecordId = null;
+    edOrig = null;
+    edAdm = false;
+    kgT = false;
     $("recSaveBtn").textContent = "Record Save Karein";
     $("recCancelEditBtn").hidden = true;
   }
   function authCall(path, body, token) {
-    var cfg = window.DIESEL_CONFIG;
     return fetch(cfg.SUPABASE_URL + "/auth/v1" + path, {
       method: "POST",
       headers: {
@@ -1146,16 +1355,18 @@
     // The auth box appears only when it has content: the login form when
     // logged out, or the one-time real-name setup when the name is missing.
     var loggedIn = !!authSession;
+    D.querySelector(".login-title").textContent=loggedIn?"Apna naam set karein":"Login";
     $("authLoggedOut").hidden = loggedIn;
     $("authNameSetup").hidden = !loggedIn || authHasRealName();
-    $("authBox").hidden = loggedIn && authHasRealName();
-    $("recUserChip").textContent = loggedIn ? authName() : "";
-    $("recUserChip").hidden = !loggedIn;
-    $("authLogoutBtn").hidden = !loggedIn;
-    if (!loggedIn) {
+    $("navAuthTxt").textContent = loggedIn ? authName() : "Login";
+    $("navAvatar").textContent = loggedIn ? authName().trim().charAt(0).toUpperCase() : "";
+    $("navAvatar").hidden = !loggedIn;
+    $("setUser").textContent = loggedIn ? authName() : "Visitor — login nahi hai";
+    $("setAuthTxt").textContent = loggedIn ? "Logout" : "Login";
+    if (!loggedIn && editingRecordId) {
       cancelEdit();
     }
-    $("recSaveBtn").disabled = !recConfigured || !loggedIn;
+    $("recSaveBtn").disabled = !recConfigured || !!writing;
   }
   var authBusy = false;
   function authStamp(s) {
@@ -1166,7 +1377,7 @@
     // Doosri tab/device ne refresh kar liya ho to us ka naya session
     // apna lein — purane refresh token par 400/401 aana logout nahi.
     try {
-      var raw = window.localStorage.getItem("diesel_auth");
+      var raw = LS.getItem("diesel_auth");
       if (!raw) return false;
       var st = JSON.parse(raw);
       if (st && st.access_token && (!authSession || st.access_token !== authSession.access_token)) {
@@ -1184,10 +1395,11 @@
     // sirf aik refresh (doosri tab ke sath race nahi).
     if (authBusy) return Promise.resolve({ inFlight: true });
     if (!authSession || !authSession.refresh_token) return Promise.resolve({ expired: true });
-    authBusy = true;
+    var original=authSession; authBusy = true;
     return authCall("/token?grant_type=refresh_token", { refresh_token: authSession.refresh_token })
       .then(function (r) {
-        if (r.ok) return r.json().then(function (s) { authSaveSession(authStamp(s)); return { ok: true }; });
+        if(original!==authSession)return {transient:true};
+        if (r.ok) return r.json().then(function (s) { if(original!==authSession)return {transient:true}; authSaveSession(authStamp(s)); return { ok: true }; });
         if (r.status === 400 || r.status === 401) return authAdopt() ? { ok: true } : { expired: true };
         return { transient: true };
       })
@@ -1197,7 +1409,7 @@
   function authDone(out) {
     if (out && out.expired) {
       authSaveSession(null);
-      authMsg("Session khatam ho gaya — dobara login karein.", false);
+      notice("Session khatam — dobara login karein."); authMsg("Session khatam ho gaya — dobara login karein.", false);
     }
     renderAuth();
   }
@@ -1206,15 +1418,15 @@
     // nahi hai (purana session) to boot par kuch nahi — sheet khulte
     // waqt aik dafa refresh kar ke expires_at lag jata hai.
     if (!authSession || !authSession.access_token) return;
-    if (!authSession.expires_at) { if (!fromBoot) authRefresh().then(authDone); return; }
+    if (!authSession.expires_at) { if (!fromBoot && authSession.refresh_token) authRefresh().then(authDone); return; }
     if (Date.now() > authSession.expires_at - 600000) authRefresh().then(authDone);
   }
   function authValidate() {
     // Session check: EXPIRED token (401/403 + refresh fail) par hi logout;
     // network failure ya transient server error par session BARKARAR
     // rehta hai — offline user cache + outbox se kaam karta rahega.
-    if (!authSession || !authSession.access_token) { renderAuth(); return; }
-    var cfg = window.DIESEL_CONFIG;
+    if (!authSession || !authSession.access_token || authBusy) { renderAuth(); return; }
+    var checking=authSession;
     fetch(cfg.SUPABASE_URL + "/auth/v1/user", {
       headers: {
         apikey: cfg.SUPABASE_ANON_KEY,
@@ -1233,24 +1445,26 @@
       }
       throw { transient: true };
     }).then(function (out) {
-      if (out && out.user && authSession) {
+      if (out && out.user && authSession && checking===authSession) {
         authSession.user = out.user;
         authSaveSession(authSession);
       }
       renderAuth();
     }).catch(function (err) {
-      if (err && err.expired) {
+      if (err && err.expired && checking===authSession) {
         authSaveSession(null);
-        authMsg("Session khatam ho gaya — dobara login karein.", false);
+        notice("Session khatam — dobara login karein."); authMsg("Session khatam ho gaya — dobara login karein.", false);
       }
       // Network failure / transient error: session barkarar.
       renderAuth();
     });
   }
   function recMsg(text, ok) {
-    var el = $("recMsg");
-    el.textContent = text;
-    el.className = "form-msg" + (ok ? " ok" : text ? " err" : "");
+    [$("recMsg"), $("histMsg")].forEach(function (elm) {
+      if (!elm) return;
+      elm.textContent = text;
+      elm.className = "form-msg" + (ok ? " ok" : text ? " err" : "");
+    });
   }
   function distinctSorted(values) {
     var seen = {};
@@ -1263,46 +1477,49 @@
     return out;
   }
   function renderPickerList(elId, values, selected, labelFn, onPick) {
-    var el = $(elId);
-    el.innerHTML = "";
+    var box = $(elId);
+    box.innerHTML = "";
     if (values.length === 0) {
-      var note = document.createElement("span");
+      var note = el("span");
       note.className = "rec-empty";
       note.textContent = "Abhi koi record nahi hai.";
-      el.appendChild(note);
+      box.appendChild(note);
       return;
     }
     values.forEach(function (v) {
-      var b = document.createElement("button");
+      var b = el("button");
       b.type = "button";
       b.className = "chip" + (v === selected ? " chip-active" : "");
       b.textContent = labelFn(v);
-      b.addEventListener("click", function () { onPick(v); });
-      el.appendChild(b);
+      on(b, function () { onPick(v); });
+      box.appendChild(b);
     });
   }
   function renderPickers() {
-    // Monthly: full month list (all 12 names) + a year list beside it,
-    // so month + year are picked together (e.g. November + 2026).
-    // Yearly: full year list around the current year.
+    // v42: Monthly = 12 short month chips (Jan..Dec) + year chips;
+    // Yearly/Monthly years DYNAMIC hain — sirf wohi saal jin ke records
+    // hain (plus current year fallback), koi hardcoded future year nahi.
     // Weekly: weeks that have records, plus the current week.
-    // Lists never depend on records existing, so they show even with
-    // an empty table — picking a period with no records shows 0 records.
     var today = localISODate(new Date());
-    var curYear = parseInt(today.slice(0, 4), 10);
-    var yearRange = [];
-    for (var y = curYear - 2; y <= curYear + 2; y += 1) yearRange.push(String(y));
+    var curYear = PI(today.slice(0, 4), 10);
+    var yearRange = distinctSorted(allRecords.map(function (r) {
+      return r.record_date ? S(r.record_date).slice(0, 4) : "";
+    }));
+    if(!yearRange.length)yearRange.push(S(curYear));
     var weeks = distinctSorted(allRecords.map(function (r) {
       return r.record_date ? weekStartISO(r.record_date) : "";
     }).concat([weekStartISO(today)]));
-    if (!recSelectedMonth) recSelectedMonth = today.slice(0, 7);
+    if(!recSelectedMonth&&allRecords.length){
+      var months=distinctSorted(allRecords.map(function(r){return S(r.record_date||"").slice(0,7);}));
+      recSelectedMonth=months.includes(today.slice(0,7))?today.slice(0,7):months[0]||today.slice(0,7);
+    }
     if (!recSelectedWeek && weeks.length) recSelectedWeek = weeks[0];
-    if (!recSelectedYear) recSelectedYear = String(curYear);
-    var selMonthNum = recSelectedMonth.slice(5, 7);
-    var selMonthYear = recSelectedMonth.slice(0, 4);
+    if(!recSelectedYear&&allRecords.length)recSelectedYear=yearRange[0];
+    var selMonthNum = recSelectedMonth.slice(5, 7)||today.slice(5,7);
+    var selMonthYear = recSelectedMonth.slice(0, 4)||S(curYear);
     var allMonths = ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"];
     renderPickerList("monthList", allMonths, selMonthNum, function (v) {
-      return MONTH_NAMES[parseInt(v, 10) - 1];
+      return MONTH_NAMES[PI(v, 10) - 1].slice(0, 3);
     }, function (v) {
       recSelectedMonth = selMonthYear + "-" + v; renderPickers(); renderRecList();
     });
@@ -1332,101 +1549,290 @@
     $("totKg").textContent = fmt2(totals.kg);
     $("totCount").textContent = totals.count + " records";
     var list = $("recList");
-    list.innerHTML = "";
+    var previous=new Map(Array.from(list.children,function(n){return [n.dataset.row,n];})),cursor=list.firstChild;
+    function place(n,key){
+      n.dataset.row=key;
+      if(cursor!==n)list.insertBefore(n,cursor);
+      cursor=n.nextSibling;
+    }
+    $("recDownload").disabled=$("recReport").disabled=!recShown.length;
     if (recShown.length === 0) {
-      var e = document.createElement("p");
+      var e = el("p");
       e.className = "rec-empty";
       e.textContent = "Koi record nahi mila.";
-      list.appendChild(e);
+      list.replaceChildren(e);
       return;
     }
+    // v32: month-wise groups (filter/search ke shown records se hi
+    // header total/count), month ke andar wahi date-wise order.
+    var groups = [], gmap = {};
     recShown.forEach(function (r) {
-      var item = document.createElement("div");
+      var k = S(r.record_date || "").slice(0, 7) || "—";
+      if (!gmap[k]) { gmap[k] = { k: k, rows: [], litres: 0 }; groups.push(gmap[k]); }
+      gmap[k].rows.push(r);
+      gmap[k].litres += P(r.diesel_litres) || 0;
+    });
+    groups.forEach(function (g) {
+      var mh = el("div");
+      mh.className = "rec-month";
+      var mp = g.k.split("-");
+      mh.textContent = (mp.length === 2 ? MONTH_NAMES[PI(mp[1], 10) - 1] + " " + mp[0] : g.k) +
+        "  •  " + fmt2(g.litres) + " L  •  " + g.rows.length + (g.rows.length === 1 ? " record" : " records");
+      var old=previous.get("month"+g.k);
+      place(old&&old.textContent===mh.textContent?old:mh,"month"+g.k);
+      g.rows.forEach(function (r) {
+      var sig=JSON.stringify([r,canEdit(r),authName()]),prior=previous.get(S(r.id));
+      if(prior&&prior.signature===sig)return place(prior,S(r.id));
+      var item=el("div");item.signature=sig;
       item.className = "rec-item";
-      var top = document.createElement("div");
+      item.title = "Preview";
+      var preview=el("button");preview.type="button";preview.className="row-preview";
+      on(preview,function(){openPreview(r);});
+      var top = el("div");
       top.className = "rec-top";
-      var v = document.createElement("span");
-      v.textContent = r.vehicle_number || "";
-      var q = document.createElement("span");
-      q.textContent = fmt2(parseFloat(r.diesel_litres) || 0) + " L • " +
-        fmt2(parseFloat(r.diesel_kg) || 0) + " KG";
+      var v = el("span");
+      v.textContent = r.vehicle_number || r.company_name || "";
+      var q = el("span");
+      q.className = "rec-qty";
+      q.textContent = fmt2(P(r.diesel_litres) || 0) + " L • " +
+        fmt2(P(r.diesel_kg) || 0) + " KG";
       top.appendChild(v);
       top.appendChild(q);
-      var meta = document.createElement("div");
+      var meta = el("div");
       meta.className = "rec-meta";
       var byName = displaySavedBy(r);
-      // Sirf EK naam: Receiver aur By hamesha ek hi shakhs hota hai
-      // (receiver login wale ka real naam hai), is liye dono dikhane se
-      // naam double lagta tha. Receiver ho to wohi, warna By.
-      var oneName = r.receiver_name ? (" • Receiver: " + r.receiver_name)
-        : (byName ? " • By: " + byName : "");
-      meta.textContent = (r.record_date || "") +
-        (r.record_time ? " " + String(r.record_time).slice(0, 5) : "") +
-        " • Driver: " + (r.driver_name || "") +
-        (r.company_name ? " • Company: " + r.company_name : "") +
-        oneName +
-        (r.diesel_temperature != null ? " • Temp: " + fmtCsvNum(r.diesel_temperature) + "°C" : "") +
-        (r.diesel_density_g_per_l != null ? " • Density: " + fmtCsvNum(r.diesel_density_g_per_l) : "") +
-        (r._pending ? " • ⏳ Sync pending" : "");
-      item.appendChild(top);
-      item.appendChild(meta);
-      // Edit/Delete sirf apne record par — doosre user ka record par
-      // ye buttons kabhi render hi nahi honge. Asli rok database ki
-      // RLS policy hai (owner_id = auth.uid()), ye sirf UI hai.
-      if (isOwnRecord(r)) {
-        var actions = document.createElement("div");
+      // v47 ROW list (card nahi): line2 date/time + driver + receiver,
+      // line3 company + temp + density; khaali fields skip. Sirf EK
+      // naam: Receiver ho to wohi, warna By (PSO par koi naam nahi,
+      // company title me hai is liye line3 me dobara nahi).
+      var line2 = [(r.record_date || "") +
+          (r.record_time ? " " + S(r.record_time).slice(0, 5) : ""),
+        r.driver_name ? "Driver: " + r.driver_name : "",
+        r.receiver_name ? "Receiver: " + r.receiver_name
+          : (r.vehicle_number && byName ? "By: " + byName : "")
+      ].filter(Boolean).join("  •  ");
+      var line3 = [
+        r.vehicle_number && r.company_name ? "Company: " + r.company_name : "",
+        r.diesel_temperature != null ? "Temp: " + fmtCsvNum(r.diesel_temperature) + "°C" : "",
+        r.diesel_density_g_per_l != null ? "Density (kg/L): " + kgPerL(r.diesel_density_g_per_l).toFixed(3) : "",
+        r._pending ? "⏳ Sync pending" : ""
+      ].filter(Boolean).join("  •  ");
+      [line2, line3].forEach(function (t) {
+        if (!t) return;
+        var ln = el("div");
+        ln.className = "rec-line";
+        ln.textContent = t;
+        meta.appendChild(ln);
+      });
+      preview.append(top,meta);item.appendChild(preview);
+      // Edit/Delete apne record par, ya admin (har record par). Asli rok
+      // database ki RLS policy hai, ye sirf UI hai.
+      if (canEdit(r)) {
+        var actions = el("div");
         actions.className = "rec-actions";
-        var editBtn = document.createElement("button");
+        var editBtn = el("button");
         editBtn.type = "button";
         editBtn.textContent = "Edit";
-        editBtn.addEventListener("click", function () { startEdit(r); });
-        var delBtn = document.createElement("button");
+        on(editBtn, function () { startEdit(r); });
+        var delBtn = el("button");
         delBtn.type = "button";
         delBtn.className = "rec-del";
         delBtn.textContent = "Delete";
-        delBtn.addEventListener("click", function () { deleteRecord(r); });
+        on(delBtn, function () { deleteRecord(r); });
         actions.appendChild(editBtn);
         actions.appendChild(delBtn);
         item.appendChild(actions);
       }
-      list.appendChild(item);
+      place(item,S(r.id));
+      });
     });
+    while(cursor){var next=cursor.nextSibling;cursor.remove();cursor=next;}
   }
+  // v32: single-record preview (tap card; visitor ko bhi, view-only).
+  // v45: preview enhance + Download Pic (Canvas PNG) + Share.
+  var pvRecord = null;
+  function pvHero(r) {
+    return (r.vehicle_number || r.company_name || "—") + "  •  " +
+      fmt2(P(r.diesel_litres) || 0) + " L";
+  }
+  function pvRows(r) {
+    // v46: Receiver aur Saved By ek hi shakhs — naam sirf EK bar.
+    // Saved By tab hi jab Receiver se alag ho (ya Receiver khaali).
+    var sb = r.vehicle_number ? displaySavedBy(r) : "";
+    if (sb && r.receiver_name &&
+        S(sb).trim().toLowerCase() === S(r.receiver_name).trim().toLowerCase()) sb = "";
+    return [
+      ["Date", r.record_date], ["Time", r.record_time ? S(r.record_time).slice(0, 5) : ""],
+      ["Vehicle", r.vehicle_number], ["Driver", r.driver_name],
+      ["Company", r.company_name], ["Receiver", r.receiver_name],
+      ["Temp", r.diesel_temperature != null ? fmtCsvNum(r.diesel_temperature) + "°C" : ""],
+      ["Density (kg/L)", r.diesel_density_g_per_l != null ? kgPerL(r.diesel_density_g_per_l).toFixed(3) : ""],
+      ["Diesel (Litres)", fmt2(P(r.diesel_litres) || 0) + " L"],
+      ["Diesel (KG)", fmt2(P(r.diesel_kg) || 0) + " KG"],
+      ["Saved By", sb],
+      ["Status", r._pending ? "⏳ Sync pending" : ""]
+    ].filter(function (p) { return !!p[1]; });
+  }
+  function openPreview(r) {
+    pvRecord = r;
+    var body = $("pvBody");
+    body.innerHTML = "";
+    $("pvMsg").textContent = "";
+    var co = el("div");
+    co.className = "pv-co";
+    co.textContent = "FUTURE FASHION (PVT.) LTD, LAHORE";
+    body.appendChild(co);
+    var hero = el("div");
+    hero.className = "pv-hero";
+    hero.textContent = pvHero(r);
+    body.appendChild(hero);
+    pvRows(r).forEach(function (p) {
+      var row = el("div");
+      row.className = "pv-row";
+      var a = el("span"); a.textContent = p[0];
+      var b = el("strong"); b.textContent = p[1];
+      row.appendChild(a); row.appendChild(b); body.appendChild(row);
+    });
+    $("pvEdit").hidden = !canEdit(r);
+    $("recPreview").hidden = false;
+    navPush("pv");
+  }
+  function pvCanvas(r) {
+    var rows = pvRows(r), W = 1080, P = 72, H = 600 + rows.length * 96;
+    var cv = el("canvas"); cv.width = W; cv.height = H;
+    var x = cv.getContext("2d");
+    function rr(a, b, w, h, d) {
+      x.beginPath(); x.moveTo(a + d, b);
+      x.arcTo(a + w, b, a + w, b + h, d); x.arcTo(a + w, b + h, a, b + h, d);
+      x.arcTo(a, b + h, a, b, d); x.arcTo(a, b, a + w, b, d); x.closePath();
+    }
+    function T(t, px, y, size, color, bold, align, maxW) {
+      x.textAlign = align; x.fillStyle = color;
+      do { x.font = (bold ? "bold " : "") + size + "px Arial"; size -= 4; }
+      while (size > 26 && x.measureText(t).width > maxW);
+      if(x.measureText(t).width>maxW&&align==="right"){
+        var mid=M.ceil(t.length/2);
+        x.fillText(t.slice(0,mid),px,y-21,maxW);x.fillText(t.slice(mid),px,y+12,maxW);
+      }else x.fillText(t,px,y,maxW);
+    }
+    var g = x.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, "#14532d"); g.addColorStop(1, "#0a2e1a");
+    rr(16, 16, W - 32, H - 32, 56); x.fillStyle = g; x.fill();
+    x.strokeStyle = "#e9ba4e"; x.lineWidth = 4; x.stroke();
+    T("FUTURE FASHION (PVT.) LTD, LAHORE", W / 2, 112, 40, "#e9ba4e", 1, "center", W - 144);
+    T("Record Preview", W / 2, 196, 62, "#fff", 1, "center", W - 144);
+    g = x.createLinearGradient(P, 0, W - P, 0);
+    g.addColorStop(0, "#f3d27a"); g.addColorStop(1, "#e9ba4e");
+    rr(P, 238, W - 2 * P, 118, 34); x.fillStyle = g; x.fill();
+    T(pvHero(r), W / 2, 316, 58, "#0b3d20", 1, "center", W - 200);
+    var y = 430;
+    rows.forEach(function (p) {
+      T(p[0], P, y + 58, 42, "#9db8a6", 0, "left", 360);
+      T(S(p[1]), W - P, y + 58, 46, "#fff", 1, "right", W - 524);
+      x.strokeStyle = "#2a6b45"; x.lineWidth = 2; x.setLineDash([8, 8]);
+      x.beginPath(); x.moveTo(P, y + 88); x.lineTo(W - P, y + 88); x.stroke();
+      x.setLineDash([]); y += 96;
+    });
+    T("Diesel Incoming Stock Register", W / 2, y + 76, 40, "#e9ba4e", 1, "center", W - 144);
+    T(S(r.record_date || ""), W / 2, y + 130, 36, "#9db8a6", 0, "center", W - 144);
+    return cv;
+  }
+  function pvFileName(r) { return "diesel-record-" + (r.record_date || "record") + "-" + S(r.vehicle_number||"PSO").replace(/[^a-z0-9-]/gi,"_")+"-"+r.id+".png"; }
+  function pvBlob(r, cb) {
+    var cv = pvCanvas(r);
+    if (cv.toBlob) cv.toBlob(cb, "image/png"); else cb(null);
+  }
+  function pvDownload(r, b) {
+    var a = el("a"); a.href = URL.createObjectURL(b); a.download = pvFileName(r);
+    D.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+  }
+  function pvText(r) {
+    return "Future Fashion (Pvt.) Ltd, Lahore\nRecord Preview\n" + pvHero(r) + "\n" +
+      pvRows(r).map(function (p) { return p[0] + ": " + p[1]; }).join("\n") +
+      "\nDiesel Incoming Stock Register";
+  }
+  function pvNote(t) { $("pvMsg").textContent = t; }
+  on($("pvDownload"), function () {
+    var current=pvRecord;if(current)pvBlob(current, function (b) {
+      if (b) { pvDownload(current, b); pvNote("Pic download ho gayi hai."); }
+      else pvNote("Pic nahi ban saki, dobara try karein.");
+    });
+  });
+  on($("pvShare"), function () {
+    if (!pvRecord) return;
+    var r = pvRecord;
+    pvBlob(r, function (b) {
+      var f = null;
+      try { if (b) f = new File([b], pvFileName(r), { type: "image/png" }); } catch (e) {}
+      if (f && nav.canShare && nav.canShare({ files: [f] }))
+        nav.share({ files: [f], title: "Diesel Record", text: pvText(r) }).catch(function(e){if(e.name!=="AbortError")pvNote("Share nahi hua. Download Pic use karein.");});
+      else if (nav.share)
+        nav.share({ title: "Diesel Record", text: pvText(r) }).catch(function(e){if(e.name!=="AbortError")pvNote("Share nahi hua. Download Pic use karein.");});
+      else if (b) {
+        pvDownload(r, b);
+        pvNote("Share nahi hai — pic download kar di hai, WhatsApp par bhej dein.");
+      } else pvNote("Share nahi ho saka, Download Pic use karein.");
+    });
+  });
+  function closePreviewRaw() { $("recPreview").hidden = true; pvRecord = null; }
+  function closePreview() { history.back(); }
+  on($("pvClose"), closePreview);
+  on($("recPreview"), function (ev) { if (ev.target === $("recPreview")) closePreview(); });
+  on($("pvEdit"), function () {
+    var r=pvRecord; backThen(function(){if(r)startEdit(r);});
+  });
+  D.addEventListener("keydown", function (ev) {
+    if(ev.key!=="Escape"||$("deleteBox").open)return;
+    if(!$("setMenu").hidden)closeMenu();
+    else if(curPage!=="home"||history.state.layer)history.back();
+  });
   function startEdit(r) {
-    if (!isOwnRecord(r)) {
+    if (!canEdit(r)) {
       recMsg("Sirf apna record edit ho sakta hai.", false);
       return;
     }
     editingRecordId = r.id;
+    edOrig = r;
+    edAdm = isAdmin() && !isOwnRecord(r);
     $("recVehicle").value = r.vehicle_number || "";
     $("recDriver").value = r.driver_name || "";
     $("recCompany").value = r.company_name || "";
     $("recDate").value = r.record_date || "";
-    $("recTime").value = r.record_time ? String(r.record_time).slice(0, 5) : "";
+    $("recTime").value = r.record_time ? S(r.record_time).slice(0, 5) : "";
     $("recLitres").value = r.diesel_litres != null ? r.diesel_litres : "";
     $("recKg").value = r.diesel_kg != null ? r.diesel_kg : "";
     $("recTemp").value = r.diesel_temperature != null ? r.diesel_temperature : "";
-    $("recDensity").value = r.diesel_density_g_per_l != null ? r.diesel_density_g_per_l : "";
+    $("recDensity").value = r.diesel_density_g_per_l != null ? kgPerL(r.diesel_density_g_per_l) : "";
+    kgT = false;
     $("recSaveBtn").textContent = "Record Update Karein";
     $("recCancelEditBtn").hidden = false;
     recMsg("Edit mode: apna record update karein, phir Record Update Karein dabayein.", true);
-    $("recVehicle").focus();
+    showPage("record");
+    setTimeout(function () { $("recVehicle").focus(); }, 60);
   }
   function deleteRecord(r) {
-    if (!isOwnRecord(r)) {
+    if (!canEdit(r)) {
       recMsg("Sirf apna record delete ho sakta hai.", false);
       return;
     }
-    if (!window.confirm("Ye record pakka delete karna hai?")) return;
-    var op = { kind: "delete", id: r.id };
-    trySendOp(op).then(function (res) {
+    var box=$("deleteBox");
+    $("deleteInfo").textContent=[r.vehicle_number||r.company_name,r.record_date,(r.diesel_litres||0)+" L"].join(" • ");
+    box.returnValue="cancel";
+    box.onclose=function(){if(box.returnValue==="ok"&&canEdit(r))removeConfirmed(r);};
+    box.showModal();
+  }
+  function removeConfirmed(r){
+    if(outboxBusy)return notice("Sync complete hone dein.");
+    var op = { kind: "delete", actor:authSession.user.id, id: r.id };
+    sendOrMerge(op).then(function (res) {
       if (!res.failed) {
         recMsg("Record delete ho gaya.", true);
         if (editingRecordId === r.id) cancelEdit();
         loadRecords();
         return;
       }
-      var q = queueOp(op);
+      var q = queueOp(op,res.status);
       if (q === "dropped") {
         // Pending create hi tha — server par gaya hi nahi tha.
         applyOutboxToList();
@@ -1440,12 +1846,12 @@
       renderPickers();
       renderRecList();
       if (editingRecordId === r.id) cancelEdit();
-      recMsg(!navigator.onLine || res.status === 0
+      recMsg(!nav.onLine || res.status === 0
         ? "Internet nahi hai — record delete queue mein hai, internet aate hi sync hoga."
         : "Record delete queue mein hai — internet/database theek hote hi sync hoga.", false);
     });
   }
-  $("recCancelEditBtn").addEventListener("click", function () {
+  on($("recCancelEditBtn"), function () {
     cancelEdit();
     $("recVehicle").value = "";
     $("recDriver").value = "";
@@ -1457,11 +1863,25 @@
     recMsg("", true);
   });
   function fetchRecordsRows() {
-    return recApi("/diesel_records?select=*&order=record_date.desc,created_at.desc&limit=1000")
-      .then(function (res) {
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        return res.json();
-      });
+    var rows=[],seen=new Set();
+    async function page(){
+      var res=await recApi("/diesel_records?select=*&order=record_date.desc,created_at.desc,id.desc&limit=500&offset="+rows.length,{prefer:"count=exact"});
+      var total=(res.headers.get("Content-Range")||"").split("/")[1];
+      if(res.status===416&&N(total)===rows.length)return rows;
+      if(!res.ok)throw Error("HTTP "+res.status);
+      var batch=await res.json();
+      if(!Array.isArray(batch))throw Error("Invalid records");
+      if(!batch.length){
+        if(N(total)>rows.length)throw Error("Incomplete records");
+        return rows;
+      }
+      for(var r of batch){
+        if(seen.has(r.id))throw Error("Records changed during sync");
+        seen.add(r.id);rows.push(r);
+      }
+      return rows.length===N(total)?rows:page();
+    }
+    return page();
   }
   function loadRecords() {
     if (!recConfigured) { renderRecList(); return; }
@@ -1474,7 +1894,7 @@
         renderRecList();
       })
       .catch(function () {
-        if (!navigator.onLine) {
+        if (!nav.onLine) {
           // Offline: aakhri saved list cache se dikhayein (visitor ko bhi).
           if (!serverRecords.length) {
             var cached = loadRecCache();
@@ -1511,16 +1931,17 @@
   }
   var recSyncBusy = false;
   function syncRecords() {
-    if (!recConfigured || recOverlay.hidden || recSyncBusy) return;
+    if (D.hidden || !nav.onLine || !recConfigured || (recOverlay.hidden && $("histOverlay").hidden) || recSyncBusy) return;
     recSyncBusy = true;
     // Pehle outbox flush (internet aate hi queued ops sync hon), phir
     // server se taaza list — signature ka mawazna SIRF server list se,
     // warna pending overlay har cycle me dobara render karwayega.
+    var flushed=false;
     flushOutbox()
-      .then(function () { return fetchRecordsRows(); })
+      .then(function (changed) { flushed=changed;return fetchRecordsRows(); })
       .then(function (rows) {
         rows = rows || [];
-        if (recordsSignature(rows) !== recordsSignature(serverRecords)) {
+        if (flushed || recordsSignature(rows) !== recordsSignature(serverRecords)) {
           serverRecords = rows;
           saveRecCache();
           applyOutboxToList();
@@ -1533,92 +1954,136 @@
   }
   function startRecordSync() {
     stopRecordSync();
-    recSyncTimer = setInterval(syncRecords, 3000);
+    recSyncTimer = setInterval(syncRecords, 25000);
   }
   function stopRecordSync() {
     if (recSyncTimer) { clearInterval(recSyncTimer); recSyncTimer = null; }
   }
   // Tab par wapas aate hi fori check (doosri device/tab se login ya
   // record ke baad bhi refresh ki zaroorat nahi).
-  document.addEventListener("visibilitychange", function () {
-    if (!document.hidden) syncRecords();
+  D.addEventListener("visibilitychange", function () {
+    if (!D.hidden) syncRecords();
   });
-  window.addEventListener("focus", function () { syncRecords(); });
-  window.addEventListener("online", function () {
+  addEventListener("focus", function () { syncRecords(); });
+  addEventListener("online", function () {
     updateOfflineBadge();
-    flushOutbox(true);
-    syncRecords();
+    flushOutbox(true).then(function(changed){if(changed)loadRecords();else syncRecords();});
   });
-  window.addEventListener("offline", function () { updateOfflineBadge(); });
-  function openRecords() {
-    recOverlay.hidden = false;
+  addEventListener("offline", function () { updateOfflineBadge(); });
+  var prepDone = false;
+  function prepRecords() {
     $("recSetupNote").hidden = recConfigured;
     renderAuth();
-    if (recConfigured) { authKeep(false); authValidate(); }
+    if (recConfigured) authKeep(false);
     if (!$("recDate").value) $("recDate").value = localISODate(new Date());
     if (!$("recTime").value) {
       var now = new Date();
-      var hh = String(now.getHours());
+      var hh = S(now.getHours());
       if (hh.length < 2) hh = "0" + hh;
-      var mm = String(now.getMinutes());
+      var mm = S(now.getMinutes());
       if (mm.length < 2) mm = "0" + mm;
       $("recTime").value = hh + ":" + mm;
     }
-    // Temp + Density: dono fields poori tarah independent — user khud likhe;
-    // converter se koi auto-fill nahi (khaali ho to save par null jayega).
-    // Pehle queued ops sync hon, phir taaza list aaye.
-    flushOutbox(true).then(function () { loadRecords(); });
+    if (!prepDone) {
+      prepDone = true;
+      serverRecords=loadRecCache()||[];
+      applyOutboxToList();renderPickers();renderRecList();
+      flushOutbox(true).then(function () { loadRecords(); });
+    }
     startRecordSync();
     updateOfflineBadge();
   }
-  function closeRecords() { recOverlay.hidden = true; stopRecordSync(); maybeAutoReload(); }
-  $("openRecords").addEventListener("click", openRecords);
-  $("closeRecords").addEventListener("click", closeRecords);
-  recOverlay.addEventListener("click", function (ev) {
-    if (ev.target === recOverlay) closeRecords();
+  /* v50 phone/browser back: preview pehle band (History par raho),
+     warna kisi bhi page se Home — app band nahi hoti. */
+  addEventListener("popstate",function(e){
+    var st=e.state||{v:"home"}, fn=afterBack;
+    afterBack=null;
+    if(menuClosing){menuClosing=false;if(fn)fn();return;}
+    var hadLayer=!$("setMenu").hidden||!$("recPreview").hidden;
+    closeSet(); closePreviewRaw();
+    if(hadLayer && focusBefore) focusBefore.focus({preventScroll:true});
+    loginFrom=st.from||"home";
+    if(st.v==="login"&&authHasRealName())return history.back();
+    if(curPage!==st.v)setPage(st.v);
+    if(st.layer)history.replaceState(state(),"");
+    if(fn)fn();
   });
 
-  // Record form me koi auto calculation nahi: user Litres aur KG
-  // dono khud likhega. (Upar wala converter apni jagah auto hi rahega.)
-  $("authPwToggle").addEventListener("click", function () {
+  on($("authPwToggle"), function () {
     var pw = $("authPassword");
     var show = pw.type === "password";
     pw.type = show ? "text" : "password";
     $("authPwToggle").textContent = show ? "🙈" : "👁️";
     $("authPwToggle").setAttribute("aria-label", show ? "Hide password" : "Show password");
-    pw.focus();
+    if(matchMedia("(pointer:fine)").matches)pw.focus();
   });
-  $("authLoginBtn").addEventListener("click", function () {
-    if (!recConfigured) { authMsg("Database setup pending — pehle Supabase set karein.", false); return; }    var email = $("authEmail").value.trim();
+  var loginBusy = false, loginWait=0;
+  function doLogin() {
+    if(loginBusy||Date.now()<loginWait)return;
+    if (!recConfigured) { authMsg("Database setup pending — pehle Supabase set karein.", false); return; }
+    var email = $("authEmail").value.trim().toLowerCase();
     var password = $("authPassword").value;
     if (!email || !password) { authMsg("Email aur password zaroori hain.", false); return; }
+    loginBusy = true;
+    var btn = $("authLoginBtn");
+    btn.disabled = true; btn.textContent = "Login ho raha hai…";
+    authMsg("", true);
     authCall("/token?grant_type=password", { email: email, password: password })
       .then(function (res) {
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        return res.json();
+        return res.json().catch(function () { return {}; }).then(function (s) {
+          if (!res.ok) {
+            var m = (s && (s.error_description || s.msg || s.message)) || "";
+            throw new Error(res.status + " " + m);
+          }
+          return s;
+        });
       })
       .then(function (s) {
+        if (!s || !s.access_token) throw new Error("no token");
         authSaveSession(authStamp(s));
+        $("authPassword").value = "";
+        if($("authPassword").type==="text")$("authPwToggle").click();
+        notice(authHasRealName()?"Login ho gaya.":"Login ho gaya. Ab apna naam likhein.");
         authMsg("Login ho gaya.", true);
         renderAuth();
         loadRecords();
+        if(curPage==="login"&&authHasRealName())showPage(loginFrom);
       })
-      .catch(function () {
-        authMsg(!navigator.onLine
+      .catch(function (e) {
+        var m = S(e && e.message || "");
+        if(/429|rate limit/i.test(m))loginWait=Date.now()+60000;
+        authMsg(!nav.onLine
           ? "Internet nahi hai — login ke liye online hona zaroori hai."
-          : "Login nahi hua — email/password check karein.", false);
+          : /429|rate/i.test(m) ? "Bohat zyada koshish ho gayi — thodi der baad dobara try karein."
+          : /invalid|credentials|400/i.test(m) ? "Login nahi hua — email ya password ghalat hai, dobara check karein."
+          : "Login nahi hua — internet check kar ke dobara try karein.", false);
+      })
+      .then(function () {
+        loginBusy = false;
+        (function tick(){
+          var seconds=Math.ceil((loginWait-Date.now())/1000);
+          btn.disabled=seconds>0; btn.textContent=seconds>0?"Retry in "+seconds+"s":"Login";
+          if(seconds>0)setTimeout(tick,1000);
+        })();
       });
+  }
+  $("authForm").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    doLogin();
   });
-  $("authLogoutBtn").addEventListener("click", function () {
+  function doLogout() {
+    if(recOutbox.length&&!confirm("Sync pending hai. Logout karein?"))return;
+    if(writing||outboxBusy)return notice("Sync complete hone dein.");
     if (authSession && authSession.access_token) {
       authCall("/logout", {}, authSession.access_token).catch(function () { /* ignore */ });
     }
     authSaveSession(null);
-    authMsg("Logout ho gaya.", true);
     renderAuth();
     renderRecList();
-  });
-  $("authSaveNameBtn").addEventListener("click", function () {
+    openLogin();
+    authMsg("Logout ho gaya.", true);
+  }
+  on($("authSaveNameBtn"), function () {
     var nameEl = $("authNameMsg");
     var name = $("authRealName").value.trim();
     if (!name) {
@@ -1627,7 +2092,6 @@
       return;
     }
     if (!authSession || !authSession.access_token) return;
-    var cfg = window.DIESEL_CONFIG;
     fetch(cfg.SUPABASE_URL + "/auth/v1/user", {
       method: "PUT",
       headers: {
@@ -1646,12 +2110,24 @@
       nameEl.className = "form-msg ok";
       renderAuth();
       renderRecList();
+      if (curPage === "login") showPage(loginFrom);
     }).catch(function () {
-      nameEl.textContent = !navigator.onLine
+      nameEl.textContent = !nav.onLine
         ? "Internet nahi hai — naam save karne ke liye online hona zaroori hai."
         : "Naam save nahi hua — dobara try karein.";
       nameEl.className = "form-msg err";
     });
+  });
+
+  // v30: KG auto-calc (ek hi form-level listener) — Litres ya Density
+  // badle to KG = Litres x Density khud ban jaye; KG haath se likha ho
+  // to wahi rahega, khaali karne par phir auto-calc shuru.
+  $("recForm").addEventListener("input", function (ev) {
+    var t = ev.target;
+    if (t.id === "recKg") { kgT = !!t.value; return; }
+    if (kgT || (t.id !== "recLitres" && t.id !== "recDensity")) return;
+    var l = toNum($("recLitres").value), d = toNum($("recDensity").value);
+    $("recKg").value=l>0&&d>=0.5&&d<=1.5?(l*d).toFixed(2):"";
   });
 
   $("recForm").addEventListener("submit", function (ev) {
@@ -1662,13 +2138,14 @@
     }
     if (!authSession) {
       recMsg("Record save karne ke liye pehle login karein — visitor sirf dekh sakte hain.", false);
+      openLogin();
       return;
     }
     // Real name ke baghair save bilkul nahi: warna trigger ka email
     // fallback phir By me mail le aayega. Naam set karein, phir save.
     if (!authHasRealName()) {
-      recMsg("Pehle apna real naam set karein — upar naam wale box me naam likhein, phir record save karein. Email se record save nahi hoga.", false);
-      if (!$("authNameSetup").hidden) $("authRealName").focus();
+      recMsg("Pehle apna real naam set karein — login page par naam likhein, phir record save karein. Email se record save nahi hoga.", false);
+      openLogin();
       return;
     }
     var vehicle = $("recVehicle").value.trim();
@@ -1676,35 +2153,44 @@
     var date = $("recDate").value;
     var litres = toNum($("recLitres").value);
     var kg = toNum($("recKg").value);
-    // v17: Temperature (°C) + Density (g/L) — dono optional; khaali ho to
+    // v17: Temperature (°C) + Density (kg/L) — dono optional; khaali ho to
     // null save hoga (report mein "—"). Density 0 ya manfi nahi ho sakti.
     var tempRaw = toNum($("recTemp").value);
     var densRaw = toNum($("recDensity").value);
     var tempVal = isNum(tempRaw) ? tempRaw : null;
     var densVal = (isNum(densRaw) && densRaw > 0) ? densRaw : null;
-    // Litres ya KG me se kam az kam ek: dono ki pabandi khatam. Jo khaali
-    // rahega us me 0 save hoga (koi field empty nahi rahegi) aur koi auto
-    // calculation nahi hogi — doosri value khud likhni hogi.
+    // At least one positive quantity is required.
     var hasLitres = isNum(litres) && litres > 0;
     var hasKg = isNum(kg) && kg > 0;
-    if (!vehicle || !driver || !date || (!hasLitres && !hasKg)) {
+    var legacy=edOrig&&!edOrig.vehicle_number&&!edOrig.driver_name&&edOrig.company_name==="PSO Off Road";
+    if ((!legacy&&(!vehicle||!driver)) || !date || (!hasLitres && !hasKg)) {
       recMsg("Vehicle, Driver, Date zaroori hain, aur Litres ya KG me se kam az kam ek value zaroori hai.", false);
       return;
     }
-    // Receiver box khatam: receiver seedha logged-in user ka real naam.
+    if(!$("recForm").checkValidity()||litres<0||kg<0)return recMsg("Temp −10 se 60 °C, density 0.5 se 1.5 kg/L aur quantity zero ya zyada honi chahiye.",false);
+    var warnings=[];
+    if(date>localISODate(new Date()))warnings.push("Date future ki hai.");
+    if(hasLitres&&hasKg&&densVal&&M.abs(kg-litres*densVal)>M.max(.01,litres*densVal*.02))warnings.push("KG aur Litres × Density mein 2% se zyada farq hai.");
+    if(allRecords.some(function(r){return r.id!==editingRecordId&&r.record_date===date&&S(r.vehicle_number||"").trim().toLowerCase()===vehicle.toLowerCase()&&N(r.diesel_litres)===(hasLitres?litres:0);}))warnings.push("Isi vehicle, date aur litres ka record maujood hai.");
+    if(warnings.length&&!confirm(warnings.join("\n")+"\nPhir bhi save karein?"))return;
+    // Receiver box khatam: receiver seedha logged-in user ka real naam —
+    // admin doosre ka record edit kare to asal receiver/saved-by mehfooz.
     var row = {
-      vehicle_number: vehicle,
-      driver_name: driver,
+      vehicle_number: vehicle || edOrig.vehicle_number,
+      driver_name: driver || edOrig.driver_name,
       company_name: $("recCompany").value.trim() || null,
-      receiver_name: authName(),
+      receiver_name: edOrig ? edOrig.receiver_name : authName(),
       record_date: date,
       record_time: $("recTime").value || null,
       diesel_litres: hasLitres ? litres : 0,
       diesel_kg: hasKg ? kg : 0,
       diesel_temperature: tempVal,
       diesel_density_g_per_l: densVal,
-      saved_by_name: authName()
+      saved_by_name: edOrig ? edOrig.saved_by_name : authName()
     };
+    if(writing)return;
+    if(outboxBusy&&editingRecordId)return notice("Sync complete hone dein.");
+    writing=true;
     $("recSaveBtn").disabled = true;
     var isEdit = !!editingRecordId;
     var op;
@@ -1715,7 +2201,8 @@
       row.owner_id = authSession.user ? authSession.user.id : null;
       op = { kind: "create", id: row.id, row: row };
     }
-    trySendOp(op)
+    op.actor=authSession.user.id;
+    sendOrMerge(op)
       .then(function (r) {
         if (!r.failed) {
           recMsg(isEdit ? "Record update ho gaya." : "Record save ho gaya.", true);
@@ -1728,31 +2215,31 @@
         // Bheja nahi gaya (offline ya server error) — queue mein daalein,
         // record kabhi zaya nahi hoga. Form khaali kar dein (values outbox
         // mein mehfooz hain) taake agla record likha ja sake.
-        queueOp(op);
+        queueOp(op,r.status);
         applyOutboxToList();
         renderPickers();
         renderRecList();
         cancelEdit();
         $("recLitres").value = "";
         $("recKg").value = "";
-        if (!navigator.onLine || r.status === 0) {
+        if (!nav.onLine || r.status === 0) {
           recMsg(isEdit
             ? "Internet nahi hai — record update queue mein hai, internet aate hi sync hoga."
             : "Internet nahi hai — record save ho gaya (offline), internet aate hi sync hoga.", false);
         } else if (r.status >= 400 && r.status < 500) {
-          recMsg("Database ne record reject kiya (HTTP " + r.status + ") — record queue mein mehfooz hai, admin se SQL check karwayein.", false);
+          dbRej(r.status);
         } else {
           recMsg("Sync ruk gaya — record queue mein mehfooz hai, internet aate hi dobara hoga.", false);
         }
       })
       .then(function () {
-        renderAuth();
+        writing=false;renderAuth();
       });
   });
 
-  document.querySelectorAll(".filter-chip").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      document.querySelectorAll(".filter-chip").forEach(function (b) {
+  D.querySelectorAll(".filter-chip").forEach(function (btn) {
+    on(btn, function () {
+      D.querySelectorAll(".filter-chip").forEach(function (b) {
         b.classList.remove("chip-active");
       });
       btn.classList.add("chip-active");
@@ -1788,7 +2275,7 @@
   var HWI = "336::A=0447;3433::::::::::33;;;:C==>>=<?>39=:@>?=?>=<>=B==<3338:4::9::3::1191@::::493:9>999525;"; // Helvetica widths, run-length coded: HWI[c-32] -> index into HWV (charCode-48)
   function pW(s, size) { // Helvetica width (pt); bold headers measured with
     var w = 0, i, c; // regular widths — all fit with >=11pt margin (verified)
-    s = String(s == null ? "" : s);
+    s = S(s == null ? "" : s);
     for (i = 0; i < s.length; i++) {
       c = s.charCodeAt(i);
       w += c > 31 && c < 127 ? HWV[HWI.charCodeAt(c - 32) - 48] : c === 176 ? 400 : 556;
@@ -1796,17 +2283,17 @@
     return w * size / 1000;
   }
   function fmtDateShort(iso) {
-    var p = String(iso || "").split("-");
+    var p = S(iso || "").split("-");
     if (p.length < 3) return "";
-    var m = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][parseInt(p[1], 10) - 1];
+    var m = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][PI(p[1], 10) - 1];
     if (!m) return "";
-    return parseInt(p[2], 10) + "-" + m + "-" + String(p[0]).slice(-2);
+    return PI(p[2], 10) + "-" + m + "-" + S(p[0]).slice(-2);
   }
   function fmtTime12(t) {
-    var p = String(t || "").split(":");
+    var p = S(t || "").split(":");
     if (p.length < 2) return "";
-    var h = parseInt(p[0], 10), m = p[1].slice(0, 2);
-    if (isNaN(h) || isNaN(parseInt(m, 10))) return "";
+    var h = PI(p[0], 10), m = p[1].slice(0, 2);
+    if (isNaN(h) || isNaN(PI(m, 10))) return "";
     var ap = h < 12 ? "AM" : "PM";
     var h12 = h % 12; if (h12 === 0) h12 = 12;
     return h12 + ":" + m + " " + ap;
@@ -1821,16 +2308,16 @@
     CW.forEach(function (pc, i) { colW.push(pw * pc / 100); colX.push(colX[i] + colW[i]); });
     var tX = colX.map(function (x) { return x + 2; });
     var tW = colW.map(function (w) { return w - 4; });
-    var titleH = 30, hdrH = 15.6, rowH = 15.6;
-    var per = Math.floor((ph - titleH - 2 * hdrH - rowH) / rowH); // 26/page
+    var titleH = 56, hdrH = 15.6, rowH = 15.6; // v42 heading block har page
+    var per = M.floor((ph - titleH - 2 * hdrH - rowH) / rowH); // 24/page
     var pages = [], idx = 0;
     do {
       var chunk = rows.slice(idx, idx + per);
       idx += chunk.length;
       pages.push(chunk);
     } while (idx < rows.length);
-    function n2(v) { return (Math.round(v * 100) / 100).toFixed(2); }
-    function dP(chunk, isFirst, isLast) {
+    function n2(v) { return (M.round(v * 100) / 100).toFixed(2); }
+    function dP(chunk, isFirst, isLast, pageNo, pageTotal) {
       var s = "";
       function rect(x, yB, w, h, fill) {
         var r = n2(x) + " " + n2(yB) + " " + n2(w) + " " + n2(h) + " re ";
@@ -1838,19 +2325,26 @@
         s += "0 0 0 RG 0.5 w " + r + "S\n";
       }
       function text(x, yBase, size, bold, v, maxW) {
-        v = String(v == null ? "" : v);
-        while (v.length && pW(v, size) > maxW) v = v.slice(0, -1);
+        v = S(v == null ? "" : v);
+        while(size>8&&pW(v,size)>maxW)size--;
+        if(pW(v,size)>maxW){
+          while(v.length&&pW(v+"...",size)>maxW)v=v.slice(0,-1);
+          v+="...";
+        }
         if (!v) return;
         var cx = x + (maxW - pW(v, size)) / 2;
         var e = v.replace(/[^\x20-\x7E\xA0-\xFF]/g, "?").replace(/[()\\]/g, "\\$&");
         s += "BT /F" + (bold ? "2" : "1") + " " + size + " Tf 0 0 0 rg 1 0 0 1 " + n2(cx) + " " + n2(yBase) + " Tm (" + e + ") Tj ET\n";
       }
       var y = PH - 54, i, j;
-      if (isFirst) {
-        rect(ML, y - titleH, pw, titleH, [0.93, 0.93, 0.93]);
-        text(ML, y - 20.6, 16, true, "Incoming Diesel", pw);
-        y -= titleH;
-      }
+      // v42 professional heading HAR page par: company + title + range
+      rect(ML, y - titleH, pw, titleH, [0.93, 0.93, 0.93]);
+      text(ML, y - 19, 16, true, "Future Fashion (Pvt.) Ltd, Lahore", pw);
+      text(ML, y - 37, 13, true, "Diesel Incoming Stock Register", pw);
+      if (rows.length) text(ML, y - 50, 9, false,
+        fmtDateShort(rows[0].record_date) + " to " + fmtDateShort(rows[rows.length - 1].record_date) +
+        "  |  " + rows.length + " records | "+recFilter+(recQuery?" | Search active":""), pw);
+      y -= titleH;
       var y3 = y - 2 * hdrH;
       ["Date", "Time", "Vehicle", "Driver", "Company", "Receiver"].forEach(function (h, ci) {
         rect(colX[ci], y3, colW[ci], 2 * hdrH, null);
@@ -1865,7 +2359,7 @@
       });
       y = y3;
       chunk.forEach(function (r) {
-        var dens = (r.diesel_density_g_per_l == null || isNaN(Number(r.diesel_density_g_per_l))) ? "" : Number(r.diesel_density_g_per_l).toFixed(3);
+        var dens = (r.diesel_density_g_per_l == null || isNaN(kgPerL(r.diesel_density_g_per_l))) ? "" : kgPerL(r.diesel_density_g_per_l).toFixed(3);
         var vals = [fmtDateShort(r.record_date), fmtTime12(r.record_time), r.vehicle_number || "", r.driver_name || "", r.company_name || "", r.receiver_name || "", (r.diesel_temperature == null ? "" : fmtCsvNum(r.diesel_temperature) + "°C"), dens, fmtCsvNum(r.diesel_litres), fmtCsvNum(r.diesel_kg)];
         for (j = 0; j < 10; j++) {
           rect(colX[j], y - rowH, colW[j], rowH, null);
@@ -1883,6 +2377,8 @@
         rect(colX[9], y - rowH, colW[9], rowH, tf);
         text(tX[9], y - 12, 12, true, fmtCsvNum(tot.kg), tW[9]);
       }
+      // v41 (Boss order): har page ke footer me page number.
+      text(ML, 30, 10, false, "Page " + pageNo + " of " + pageTotal, pw);
       return s;
     }
     var pdf = "%PDF-1.4\n", offs = {};
@@ -1894,7 +2390,7 @@
     obj(3, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
     obj(4, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
     pages.forEach(function (chunk, p) {
-      var content = dP(chunk, p === 0, p === pages.length - 1);
+      var content = dP(chunk, p === 0, p === pages.length - 1, p + 1, pages.length);
       obj(5 + 2 * p, "<< /Length " + content.length + " >>\nstream\n" + content + "\nendstream");
       obj(6 + 2 * p, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 841.89 595.28] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents " + (5 + 2 * p) + " 0 R >>");
     });
@@ -1907,74 +2403,99 @@
     for (var q = 0; q < pdf.length; q++) bytes[q] = pdf.charCodeAt(q) & 255;
     return new Blob([bytes], { type: "application/pdf" });
   }
-  $("recReport").addEventListener("click", function () {
+  on($("recReport"), function () {
+    if(!recShown.length)return notice("Koi record nahi mila.");
     var blob = buildReportPDF(recShown);
-    var a = document.createElement("a");
+    var a = el("a");
     a.href = URL.createObjectURL(blob);
     a.download = "diesel-report.pdf";
-    document.body.appendChild(a);
+    D.body.appendChild(a);
     a.click();
-    document.body.removeChild(a);
+    D.body.removeChild(a);
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
   });
-  $("recDownload").addEventListener("click", function () {
+  on($("recDownload"), function () {
+    if(!recShown.length)return notice("Koi record nahi mila.");
     var blob = buildReportXlsx(recShown);
-    var a = document.createElement("a");
+    var a = el("a");
     a.href = URL.createObjectURL(blob);
     a.download = "diesel-records.xlsx";
-    document.body.appendChild(a);
+    D.body.appendChild(a);
     a.click();
-    document.body.removeChild(a);
+    D.body.removeChild(a);
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
   });
 
-  /* ----- service worker auto-update: naya version khud lagao ----- */
-  /* Koi cache clear / reload nahi: naya SW milte hi page khud refresh ho
-     jata hai. Sirf ek ehtiyat: agar Record ya Calculator sheet khuli ho
-     (aadha likha record na khoye) to refresh sheet band hote hi hota hai.
-     Pehli install par reload nahi hota (swHadController guard). */
-  var swHadController = false;
-  var swReloaded = false;
-  var swUpdatePending = false;
-  function swOverlayOpen() {
-    return !recOverlay.hidden || !calcOverlay.hidden;
-  }
-  function maybeAutoReload() {
-    if (swReloaded) return;
-    if (swOverlayOpen()) { swUpdatePending = true; return; }
-    swReloaded = true;
-    swUpdatePending = false;
-    location.reload();
-  }
-  if ("serviceWorker" in navigator && /^https?:/.test(location.protocol)) {
-    swHadController = !!navigator.serviceWorker.controller;
-    navigator.serviceWorker.register("./sw.js", { scope: "./" })
-      .then(function (reg) {
-        function checkUpdate() {
-          if (reg && reg.update) reg.update().catch(function () {});
-          if (swUpdatePending) maybeAutoReload();
-        }
-        checkUpdate();
-        document.addEventListener("visibilitychange", function () { if (!document.hidden) checkUpdate(); });
-        window.addEventListener("focus", checkUpdate);
-        setInterval(checkUpdate, 60000);
-      })
-      .catch(function () { /* offline support is optional */ });
-    navigator.serviceWorker.addEventListener("controllerchange", function () {
-      if (swHadController) maybeAutoReload();
-    });
-  }
 
-  /* ----- initial render ----- */
-  applySample();
+  var contact=D.querySelector(".wa-btn");
+  contact.href="https://wa.me/"+cfg.CONTACT+new URL(contact.href).search;
+  function snapshot(){
+    var fields={};
+    D.querySelectorAll("#recForm input,main input,#recSearch,#customFrom,#customTo").forEach(function(n){fields[n.id]=n.value;});
+    sessionStorage.setItem("diesel-update",JSON.stringify({
+      fields,calcExpr,calcAngle,calcInv,calcMemory,calcLastResult,firstMode,density,kgT,edOrig,
+      recFilter,recCustomFrom,recCustomTo,recQuery,recSelectedMonth,recSelectedWeek,recSelectedYear
+    }));
+  }
+  history.scrollRestoration="manual";
+  var initial=history.state||{},saved;
+  try{saved=JSON.parse(sessionStorage.getItem("diesel-update"));sessionStorage.removeItem("diesel-update");}catch(e){}
+  applySample();renderAuth();
+  if(saved){
+    if(saved.edOrig&&canEdit(saved.edOrig)){
+      editingRecordId=saved.edOrig.id;edOrig=saved.edOrig;edAdm=!isOwnRecord(edOrig);
+      $("recSaveBtn").textContent="Record Update Karein";$("recCancelEditBtn").hidden=false;
+    }
+    Object.keys(saved.fields).forEach(function(id){if($(id))$(id).value=saved.fields[id];});
+    ({calcExpr,calcAngle,calcInv,calcMemory,calcLastResult,firstMode,density,kgT,
+      recFilter,recCustomFrom,recCustomTo,recQuery,recSelectedMonth,recSelectedWeek,recSelectedYear}=saved);
+    D.querySelectorAll(".filter-chip").forEach(function(n){n.classList.toggle("chip-active",n.dataset.filter===recFilter);});
+    updatePickerVisibility();applySample();density=saved.density;syncDensityDisplays();renderConverters();
+  }
   calcRender();
+  loginFrom=initial.from||"home";
+  var start=["history","calc","record","login"].includes(initial.v)?initial.v:"home";
+  setPage(start==="login"&&authHasRealName()?loginFrom:start);
+  history.replaceState(state(),"");
+  if(initial.layer)history.back();
+  if(authSession&&recConfigured)authValidate();
+
+  if("serviceWorker" in nav && /^https?:/.test(location.protocol)){
+    var applying=false,controlled=!!nav.serviceWorker.controller;
+    nav.serviceWorker.addEventListener("controllerchange",function(){
+      // Har naye version par auto-reload (purana dc-upd one-time guard v58
+      // ko bhi rok deta tha); loop rokne ke liye 30s ka gap lazmi hai.
+      if(applying){location.reload();return;}
+      if(controlled){try{var t=+localStorage.getItem("dc-upd")||0;
+        if(Date.now()-t>30000){localStorage.setItem("dc-upd",Date.now());try{snapshot();}catch(e){}location.reload();}
+        else $("upgrade").hidden=false;}catch(e){$("upgrade").hidden=false;}}
+      controlled=true;
+    });
+    nav.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(function(reg){
+      function ready(){if(reg.waiting&&nav.serviceWorker.controller)$("upgrade").hidden=false;}
+      function watch(){
+        if(reg.installing)reg.installing.addEventListener("statechange",function(){setTimeout(ready,0);});
+        ready();
+      }
+      reg.addEventListener("updatefound",watch);watch();reg.update().catch(function(){});
+      on($("upgrade"),function(){
+        if(loginBusy||outboxBusy||$("recSaveBtn").disabled&&recConfigured)return notice("Pehle current request complete hone dein.");
+        try{snapshot();}catch(e){return notice("Draft save nahi hua. Pehle record save karein.");}
+        applying=true;
+        if(reg.waiting)reg.waiting.postMessage("APPLY");
+        else location.reload();
+      });
+      function check(){if(!D.hidden&&nav.onLine)reg.update().catch(function(){});}
+      D.addEventListener("visibilitychange",check);addEventListener("online",check);setInterval(check,60000);
+    }).catch(function(){if(nav.onLine)notice("Offline installation pending. Dobara open karein.");});
+  }
 
   /* ----- session keeper (infinity session): token khatam hone se
      pehle refresh — app khula ho to har 20 min check, tab wapas
      aane / online hone / focus par bhi, aur boot par fori. ----- */
   authKeep(true);
   setInterval(function () { authKeep(true); }, 20 * 60 * 1000);
-  document.addEventListener("visibilitychange", function () { if (!document.hidden) authKeep(true); });
-  window.addEventListener("online", function () { authKeep(true); });
-  window.addEventListener("focus", function () { authKeep(true); });
+  D.addEventListener("visibilitychange", function () { if (!D.hidden) authKeep(true); });
+  addEventListener("online", function () { authKeep(true); });
+  addEventListener("focus", function () { authKeep(true); });
 })();
