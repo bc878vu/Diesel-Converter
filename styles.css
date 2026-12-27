@@ -697,3 +697,32 @@ body > .overlay {width:auto;height:auto;min-width:0}
 /* Calculator: history khaali ho to beech wali row jagah na le */
 #calcOverlay .sheet {grid-template-rows:clamp(66px,15dvh,128px) auto minmax(0,1fr)}
 .calc-history {max-height:72px}
+
+/* v63: History header FIXED (Boss red circle) — Excel/PDF + filter +
+   search + Total scroll ke dauraan upar hi rehte hain, sirf records
+   list neeche scroll hoti hai. Sheet flex column: hist-head flex none
+   (picker khule to max-height ke andar apna scroll), hist-scroll
+   flex 1 min-height 0 overflow auto. Month sticky headers scroll area
+   ke top par chipakte hain (fixed header ke seedha neeche). */
+#histOverlay .sheet {padding-top:8px}
+.hist-head {flex:0 0 auto;min-height:0;max-height:64%;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#e9ba4e #0d2f1e}
+.hist-head .rec-tools {margin-top:0;padding:10px}
+.hist-head .dl-row {margin-bottom:8px;gap:8px}
+.hist-head .file-btn {min-height:44px;padding:6px 8px}
+.hist-head .fb {width:32px;height:32px}
+.hist-head .seg-row .chip {min-height:36px}
+.hist-head #recSearch {min-height:40px;margin-top:8px;padding:7px 14px}
+.hist-head .totals-box {margin-top:8px;padding:8px 12px}
+.hist-head .offline-badge {margin:0 0 8px}
+.hist-scroll {flex:1 1 auto;min-height:0;padding:8px 0 14px}
+.hist-scroll .rec-list {margin-top:0}
+.hist-scroll .rec-month {top:0}
+@media (max-height:560px) {
+ .hist-head .rec-tools {padding:7px}
+ .hist-head .file-btn {min-height:36px}
+ .hist-head .fb {width:26px;height:26px}
+ .hist-head .seg-row .chip {min-height:30px}
+ .hist-head #recSearch {min-height:34px;margin-top:6px}
+ .hist-head .totals-box {margin-top:6px;padding:6px 10px}
+ .hist-scroll {padding-top:6px}
+}

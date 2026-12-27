@@ -226,3 +226,10 @@ UPDATE 2026-11-26 ~22:47 PKT (v30, DEPLOYED dpl_AxkckdMi2UqgH8ZkBMErpn4FmbgZ, li
 - Calculator history khaali ho to beech row auto (empty gap khatam), notice center fix.
 - Tests: Chromium 390x844/320x568/844x390/768x1024 source + deployed renamed bytes: har overlay y=56 h=722 (390x844), History scroll clientH704 scrollH5692 scrollTop300 ok, calc grid 358 full-width, menu toggle x2, Home async, class/id audit (109 html classes, css mismatch sirf JS-only filter classes). Renamed mock PASS, SRI assert, node --check.
 - Deploy dpl_8MACTVFzvAqJcibxznBHYnaBYyfb argv 104719/131072. Live byte-identical index/styles/app/config/sw, Version v62, sw version=62, no-cache. GitHub push ke baad source auto-deploy verify. Boss screenshot final proof.
+
+## 2026-12-27 20:28 PKT v63 History header FIXED (Boss red circle)
+- Boss: Excel/PDF + filter (All/Weekly/Monthly/Yearly/Custom) + Search + Total bar scroll ke dauraan upar na jayein, fixed rahein; sirf records list scroll ho.
+- Structure: History sheet flex column [hist-head (offline badge + rec-tools + totals, flex 0 0 auto, max-height 64% picker khule to andar scroll) / hist-scroll rec-body (rec-list + histMsg, flex 1 1 auto min-height 0 overflow-y auto)]. Month sticky headers scroll area top:0 = fixed header ke seedha neeche chipakte hain.
+- Compact header: file-btn 44px, fb 32px, seg chip 36px, search 40px, totals padding 8px; landscape max-height 560 par aur compact. Head height ~214px (500x757 test), landscape 129px.
+- Tests: Chromium source + deployed renamed bytes 390x844/320x568/844x390/768x1024: scrollTop 600 ke baad head y/h bilkul same (fixed), scroll area overflow auto scrollH 5460, month below head, calc grid full-width, renamed mock PASS, SRI assert, node --check.
+- Deploy dpl_FQNp3RCZ3wuDL4DhKv9S5ySRYxvr argv 105537/131072. Live byte-identical index/styles/app/sw, Version v63, sw version=63, no-cache. GitHub push ke baad source auto-deploy verify. Boss screenshot final proof.

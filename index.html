@@ -12,11 +12,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Diesel Converter">
-<link rel="manifest" href="./manifest.webmanifest?v=62">
+<link rel="manifest" href="./manifest.webmanifest?v=63">
 <link rel="icon" type="image/svg+xml" href="./icon.svg">
 <link rel="icon" type="image/png" sizes="64x64" href="./icons/favicon.png">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-<link rel="stylesheet" href="./styles.css?v=62" integrity="sha256-YRuI2b1tFDxZC/N8ZlAemks1X6QxGuPZG+oZTy+0Fkk=">
+<link rel="stylesheet" href="./styles.css?v=63" integrity="sha256-hGSjkX6fMGKRNiA+zW/CFv1qMLWwpY7XGkTEQFJc+GU=">
 </head>
 <body>
 <header class="topbar"><div class="tb-in"><span class="tb-logo" aria-hidden="true">⛽</span><strong id="navTitle">Diesel Converter</strong><span class="tb-actions"><button class="tb-auth" id="navAuth" aria-label="Login ya logout"><span class="tb-avatar" id="navAvatar" hidden></span><span id="navAuthTxt">Login</span></button><button class="tb-gear" id="navSettings" aria-label="Settings" aria-expanded="false">⚙</button></span></div><button id="upgrade" hidden>New version · Tap to update</button></header>
@@ -24,7 +24,7 @@
 <p class="set-head">⚙ Settings</p>
 <p class="set-user"><span class="set-ico">👤</span><span id="setUser">Visitor — login nahi hai</span></p>
 <button class="set-item" id="setCalcClear"><span class="set-ico">🧮</span><span id="setCalcClearTxt">Calculator History Clear</span></button>
-<div id="queue"></div><p class="set-about"><span class="set-ico">ℹ️</span><span>Future Fashion (Pvt.) Ltd, Lahore<br>Diesel Incoming Stock Register<br>Version v62</span></p>
+<div id="queue"></div><p class="set-about"><span class="set-ico">ℹ️</span><span>Future Fashion (Pvt.) Ltd, Lahore<br>Diesel Incoming Stock Register<br>Version v63</span></p>
 <button class="set-item" id="setAuth"><span class="set-ico">🔑</span><span id="setAuthTxt">Login</span></button>
 </div>
 <main class="wrap" id="pageHome">
@@ -239,7 +239,7 @@
 <!-- History page -->
 <div class="overlay" id="histOverlay" hidden>
   <div class="sheet rec-sheet" role="region" aria-label="Diesel history">
-    <div class="rec-body">
+    <div class="hist-head">
       <p class="offline-badge" id="offlineBadge" hidden></p>
 
       <div class="rec-tools">
@@ -282,7 +282,8 @@
         <span><strong id="totKg">0.00</strong> KG</span>
         <span class="tot-count" id="totCount">0 records</span>
       </div>
-
+    </div>
+    <div class="rec-body hist-scroll">
       <div class="rec-list" id="recList" aria-label="Records list"></div>
       <p class="form-msg" id="histMsg" role="status"></p>
     </div>
@@ -348,7 +349,7 @@
 <div id="notice" role="status" hidden></div>
 
 <dialog id="deleteBox"><form method="dialog"><h3>Delete record?</h3><p id="deleteInfo"></p><button value="cancel" autofocus>Cancel</button> <button value="ok" class="rec-del">Pakka delete</button></form></dialog>
-<script src="./config.js?v=62" integrity="sha256-fuFuIvekdMBysvodLkJdThdrGVejIgqRXU3MwdRu/Ak="></script>
-<script src="./app.js?v=62" integrity="sha256-abre5iXggXOxsmOw6EnX9SVGKUsi44sakD9Gt2WOjU4="></script>
+<script src="./config.js?v=63" integrity="sha256-fuFuIvekdMBysvodLkJdThdrGVejIgqRXU3MwdRu/Ak="></script>
+<script src="./app.js?v=63" integrity="sha256-abre5iXggXOxsmOw6EnX9SVGKUsi44sakD9Gt2WOjU4="></script>
 </body>
 </html>
