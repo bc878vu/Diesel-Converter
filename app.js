@@ -40,6 +40,12 @@
     if (kg >= 0.70 && kg <= 1.00) {
       return { mode: "bulk", density: kg, totalKg: litres * kg, warning: false };
     }
+    // 832 jaisi g/L reading = 0.832 kg/L (Boss bug: 832 likhne par
+    // result 8320 aa raha tha).
+    if (kg >= 700 && kg <= 1000 && litres <= 10) {
+      var gd = kg / 1000;
+      return { mode: "bulk", density: gd, totalKg: litres * gd, warning: false };
+    }
     // Koi range check nahi: choti ya bari, har reading seedhi accept hoti
     // hai — koi warning kabhi nahi aayegi (user ki hidayat 2026-11-02).
     var d = kg / litres;
@@ -635,18 +641,12 @@
   }
   on($("recPopup"),function(){ clearTimeout(popupTimer); $("recPopup").hidden=true; });
 
-  // v65 (Boss): Notifications — Settings toggle, Web Push subscribe
-  // (app band ho to server push), app khula ho to naya record popup.
-  var notifyOn=false;
-  try{notifyOn=localStorage.getItem("diesel_notify")==="1";}catch(e){}
+  // v67 (Boss): Notifications DEFAULT ON — Settings mein koi button
+  // nahi. Permission granted ho to khamoshi se subscribe; default ho
+  // to pehle tap/login par aik dafa maangein; blocked ho to koi
+  // nagging nahi, in-app popup chalta rahega.
+  var notifyOn=true;
   function notifySupported(){return "Notification" in window&&"serviceWorker" in nav&&"PushManager" in window;}
-  function notifyLabel(){
-    var t=$("setNotifyTxt");if(!t)return;
-    t.textContent=!notifySupported()?"Notifications: Is browser mein nahi"
-      :Notification.permission==="denied"?"Notifications: Blocked (browser settings se allow karein)"
-      :notifyOn&&Notification.permission==="granted"?"Notifications: On ✓"
-      :"Notifications: Off — On karne ke liye tap karein";
-  }
   function vapidKey(){
     var s=(cfg.VAPID_PUBLIC_KEY||"").replace(/-/g,"+").replace(/_/g,"/");
     while(s.length%4)s+="=";
@@ -663,37 +663,25 @@
         user_email:authSession&&authSession.user?authSession.user.email:null,
         user_id:authSession&&authSession.user?authSession.user.id:null})});
   }
-  function setNotify(onOff){
-    notifyOn=onOff;
-    try{localStorage.setItem("diesel_notify",onOff?"1":"0");}catch(e){}
-    notifyLabel();
-  }
-  on($("setNotify"),function(){
-    if(!notifySupported())return recPopup("Notifications nahi chal sakti","Is browser mein push support nahi — Chrome mein app install kar ke try karein.","err");
-    if(Notification.permission==="denied")return recPopup("Notifications blocked hain","Browser settings mein is site ki notifications Allow karein, phir dobara tap karein.","err");
+  var notifyBusy=false;
+  function autoNotify(){
+    if(notifyBusy||!notifySupported()||Notification.permission!=="granted")return;
+    notifyBusy=true;
     nav.serviceWorker.ready.then(function(reg){
       return reg.pushManager.getSubscription().then(function(sub){
-        if(notifyOn&&sub){
-          return sub.unsubscribe().then(function(){
-            recApi("/push_subscriptions?endpoint=eq."+encodeURIComponent(sub.endpoint),
-              {method:"DELETE",prefer:"return=minimal"}).catch(function(){});
-            setNotify(false);
-            recPopup("Notifications Off","Ab naya record aane par notification nahi aayegi.","warn");
-          });
-        }
-        return Notification.requestPermission().then(function(perm){
-          if(perm!=="granted"){notifyLabel();return recPopup("Notifications allow nahi hui","Allow karne par hi band app par bhi notification aayegi.","warn");}
-          return reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:vapidKey()})
-            .then(function(newSub){
-              return saveSubscription(newSub).then(function(res){
-                if(res.ok){setNotify(true);recPopup("Notifications On ✓","Naya record save hote hi notification aayegi — app band ho to bhi.","ok");}
-                else{setNotify(true);recPopup("Notifications On — server setup baaki","Phone par allow ho gaya, lekin server table abhi nahi bani (admin SQL chalayein). App khula ho to popup aayega.","warn");}
-              });
-            });
-        });
-      });
-    }).catch(function(){recPopup("Notifications on nahi hui","Dobara try karein — internet aur Chrome check karein.","err");});
-  });
+        return sub||reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:vapidKey()});
+      }).then(function(sub){return saveSubscription(sub);});
+    }).catch(function(){}).then(function(){notifyBusy=false;});
+  }
+  var notifyAsked=false;
+  function askNotifyOnce(){
+    if(notifyAsked||!notifySupported())return;
+    if(Notification.permission==="granted"){autoNotify();return;}
+    if(Notification.permission!=="default")return;
+    notifyAsked=true;
+    try{Notification.requestPermission().then(function(p){if(p==="granted")autoNotify();}).catch(function(){});}catch(e){}
+  }
+  D.addEventListener("pointerdown",askNotifyOnce);
   // App khula ho: doosre user ka naya record -> popup + system notification
   var knownIds=null;
   function checkNewRecords(rows){
@@ -733,9 +721,13 @@
     $("setMenu").hidden=true;
     $("navSettings").setAttribute("aria-expanded","false");
   }
-  function closeMenu(){
+  function closeMenu(nav){
     if ($("setMenu").hidden) return;
     closeSet();
+    // nav=true: menu se seedha doosre page ja rahe hain — history.back()
+    // NA karein, warna async popstate navigation entry kha jata tha aur
+    // Graph/Login se phone back app se bahar le jata tha (v67 fix).
+    if (nav&&history.state&&history.state.layer==="menu"){history.replaceState(state(),"");return;}
     if (history.state&&history.state.layer==="menu"){
       // layer foran clear karo taake tab/login click atke nahi;
       // popstate aaye to menuClosing use ignore karega (page undo nahi).
@@ -821,7 +813,7 @@
     }
   }
   function navAuthTap() {
-    closeMenu();
+    closeMenu(true);
     if (authSession) { doLogout(); return; }
     openLogin();
   }
@@ -839,7 +831,7 @@
     setTimeout(function () { $("setCalcClearTxt").textContent = "Calculator History Clear"; }, 1600);
   });
 
-  on($("setGraph"), function () { closeMenu(); showPage("graph"); });
+  on($("setGraph"), function () { closeMenu(true); showPage("graph"); });
 
   /* ----- v66 Graph page ----- */
   var graphYear = "", graphDetail = null;
@@ -1012,7 +1004,7 @@
   function applyDirect(value) {
     var d = toNum(value);
     if (!isNum(d) || d <= 0) return;
-    density = d;
+    density = kgPerL(d);
     sampleLitresEl.value = "1";
     sampleKgEl.value = fmtDensity(d);
     bulkBoxEl.hidden = true;
@@ -2268,7 +2260,7 @@
         notice(authHasRealName()?"Login ho gaya.":"Login ho gaya. Ab apna naam likhein.");
         authMsg("Login ho gaya.", true);
         renderAuth();
-        loadRecords();
+        loadRecords(); askNotifyOnce();
         if(curPage==="login"&&authHasRealName())showPage(loginFrom);
       })
       .catch(function (e) {
@@ -2348,7 +2340,7 @@
     var t = ev.target;
     if (t.id === "recKg") { kgT = !!t.value; return; }
     if (kgT || (t.id !== "recLitres" && t.id !== "recDensity")) return;
-    var l = toNum($("recLitres").value), d = toNum($("recDensity").value);
+    var l = toNum($("recLitres").value), d = kgPerL(toNum($("recDensity").value));
     $("recKg").value=l>0&&d>=0.5&&d<=1.5?(l*d).toFixed(2):"";
   });
 
@@ -2380,7 +2372,7 @@
     var tempRaw = toNum($("recTemp").value);
     var densRaw = toNum($("recDensity").value);
     var tempVal = isNum(tempRaw) ? tempRaw : null;
-    var densVal = (isNum(densRaw) && densRaw > 0) ? densRaw : null;
+    var densVal = (isNum(densRaw) && densRaw > 0) ? kgPerL(densRaw) : null;
     // At least one positive quantity is required.
     var hasLitres = isNum(litres) && litres > 0;
     var hasKg = isNum(kg) && kg > 0;
@@ -2390,6 +2382,7 @@
       recPopup("Record save nahi hua ✗","Vehicle, Driver, Date aur Litres/KG zaroori hain.","err");
       return;
     }
+    if(densVal)$("recDensity").value=densVal;
     if(!$("recForm").checkValidity()||litres<0||kg<0)return recMsg("Temp −10 se 60 °C, density 0.5 se 1.5 kg/L aur quantity zero ya zyada honi chahiye.",false);
     var warnings=[];
     if(date>localISODate(new Date()))warnings.push("Date future ki hai.");
@@ -2666,7 +2659,7 @@
   history.scrollRestoration="manual";
   var initial=history.state||{},saved;
   try{saved=JSON.parse(sessionStorage.getItem("diesel-update"));sessionStorage.removeItem("diesel-update");}catch(e){}
-  applySample();renderAuth();notifyLabel();
+  applySample();renderAuth();autoNotify();
   if(saved){
     if(saved.edOrig&&canEdit(saved.edOrig)){
       editingRecordId=saved.edOrig.id;edOrig=saved.edOrig;edAdm=!isOwnRecord(edOrig);
