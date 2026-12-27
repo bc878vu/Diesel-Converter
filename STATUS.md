@@ -218,3 +218,11 @@ UPDATE 2026-11-26 ~22:47 PKT (v30, DEPLOYED dpl_AxkckdMi2UqgH8ZkBMErpn4FmbgZ, li
 - Deploy hazard fix: renamer nondeterministic set order se authMsg->el ho kar el(tag) helper override kar raha tha (mock test fail, deploy ruka). Ab renames deterministic sorted aur short naam JS identifiers se kabhi nahi takrate; dry-run x2 PASS.
 - Version v61 har jagah, source SRI + sw shell hashes regenerate, deployed SRI assert + deployed CSS scroll-rule asserts, renamed mock PASS (login/logout/back/calc/density/1003 rows/reports), node --check OK.
 - Deploy dpl_7mRY7RpdYb1pYm6HGh3anghPNBz6 argv 104411/131072. Live byte-identical deployed files, Version v61, sw version=61, scroll rules live. GitHub push ke baad source auto-deploy verify karna hai. Boss screenshot final proof.
+
+## 2026-12-27 20:21 PKT v62 DEEP layout fix (Boss: History still scroll nahi, Calculator half-width)
+- Real Chromium layout test se reproduce: History overlay 390x5710 (bars ke beech bounded hi nahi), rec-body clientH=scrollH=5692 scrollTop 0 par atka; Calculator overlay 214/390 half-width, grid 182px.
+- ROOT CAUSE 1 (source): body>.overlay rule mein inset:auto!important top/bottom/left/right sab auto kar deta tha — overlay shrink-wrap. Fix: inset hataya, top:var(--tb)/bottom:var(--bb)/left:0/right:0 sab !important, sheet flex:1 1 auto min-width:0, preview sheet bounded.
+- ROOT CAUSE 2 (deployed minified): minify_css calc() ke andar '+' ke spaces hata deta tha — calc(56px+env(...)) invalid, --tb/--bb toot jate thay, deployed copy mein topbar 37px/overlay y=0. Fix: minifier ab '+' spaces kabhi nahi hatata; deploy assert calc spaces + inset:auto absent.
+- Calculator history khaali ho to beech row auto (empty gap khatam), notice center fix.
+- Tests: Chromium 390x844/320x568/844x390/768x1024 source + deployed renamed bytes: har overlay y=56 h=722 (390x844), History scroll clientH704 scrollH5692 scrollTop300 ok, calc grid 358 full-width, menu toggle x2, Home async, class/id audit (109 html classes, css mismatch sirf JS-only filter classes). Renamed mock PASS, SRI assert, node --check.
+- Deploy dpl_8MACTVFzvAqJcibxznBHYnaBYyfb argv 104719/131072. Live byte-identical index/styles/app/config/sw, Version v62, sw version=62, no-cache. GitHub push ke baad source auto-deploy verify. Boss screenshot final proof.

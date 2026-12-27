@@ -596,7 +596,7 @@ input, button, .card, .auth-box, .rec-tools, .totals-box, .rec-list { min-width:
 body {grid-template-columns:minmax(0,1fr)}
 body > * {grid-column:1;min-width:0}
 .wrap,.overlay {grid-row:2;min-height:0}
-body > .overlay {position:relative;inset:auto!important;align-self:stretch}
+body > .overlay {position:relative;align-self:stretch}
 .wrap > *,.sheet,.overlay {animation:none;will-change:auto}
 .tb-in,.bottom-nav {height:auto}
 .tb-in {min-height:var(--tb)}
@@ -665,7 +665,7 @@ body {display:block;height:auto;min-height:100svh;overflow:hidden}
 #upgrade {position:absolute;top:calc(var(--tb) + 6px);left:50%;transform:translateX(-50%);z-index:165;white-space:nowrap}
 .bottom-nav {position:fixed;bottom:0;left:0;right:0;height:var(--bb);min-height:0;z-index:160}
 .wrap {position:fixed;top:var(--tb);bottom:var(--bb);left:0;right:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
-body > .overlay {position:fixed!important;top:var(--tb)!important;bottom:var(--bb)!important;left:0;right:0;inset:auto!important}
+body > .overlay {position:fixed!important;top:var(--tb)!important;bottom:var(--bb)!important;left:0!important;right:0!important}
 
 /* v61: History/Record/Login scroll fix. Root cause: .sheet flex column
    thi aur .rec-body flex:1 thi, lekin flex item ka default
@@ -682,3 +682,18 @@ body > .overlay {min-height:0}
 .rec-month {top:0}
 #calcOverlay .sheet {overflow:hidden;min-height:0}
 .calc-grid {min-height:0}
+
+/* v62 ROOT CAUSE fix: purani rule mein inset auto important tha jo
+   top/bottom/left/right sab ko auto kar deta tha — overlay shrink-wrap
+   ho jata tha. Calculator is liye half-width (214/390) aata tha aur
+   History overlay content jitna lamba (5710px) ho kar bars ke beech
+   bounded hi nahi rehta tha, scroll container ke paas overflow hi
+   nahi bachta tha. Ab overlay hamesha navbar aur bottom nav ke beech
+   full-width bounded hai; sheet use poora bharti hai. */
+body > .overlay {width:auto;height:auto;min-width:0}
+#calcOverlay .sheet, #recOverlay .sheet, #histOverlay .sheet, #loginOverlay .sheet {flex:1 1 auto;min-width:0;min-height:0}
+.pv-ov .pv-sheet {flex:0 1 auto;min-width:0;min-height:0;max-height:100%}
+#notice {left:50%;transform:translateX(-50%)}
+/* Calculator: history khaali ho to beech wali row jagah na le */
+#calcOverlay .sheet {grid-template-rows:clamp(66px,15dvh,128px) auto minmax(0,1fr)}
+.calc-history {max-height:72px}
