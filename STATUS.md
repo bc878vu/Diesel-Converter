@@ -211,3 +211,10 @@ UPDATE 2026-11-26 ~22:47 PKT (v30, DEPLOYED dpl_AxkckdMi2UqgH8ZkBMErpn4FmbgZ, li
 - Tests: renamed mock PASS (login/logout/back/calc/density/1003 rows/reports), node --check, deployed-bytes asserts PASS (fixed top/bottom, wrap/overlay between, cascade override, history.back x6, SRI x3).
 - Deploy dpl_4vnzuQBCgo2LuUE7nk1o3RiMdr4W argv 104040/131072. Live 200 byte-identical index/styles/app/sw, Version v60, sw version=60, Cache-Control no-cache.
 - GitHub bc878vu/Diesel-Converter ab Vercel se connected hai — v60 push auto-deploy karega, source SRI sahi hai is liye safe. Boss screenshot final proof.
+
+## 2026-12-27 20:15 PKT v61 History scroll fix (Boss: History page scroll NI ho rha)
+- Root cause: .sheet flex column + .rec-body flex:1, lekin flex item default min-height:auto scroll container ko content (495 records) jitna bara kar deta tha; .sheet overflow:hidden baqi kaat deta, .rec-body ke paas scroll overflow bachta hi nahi tha.
+- Fix v61: overlay/sheet/rec-body/pv-body min-height:0, rec-body/pv-body flex:1 1 auto + overflow-y:auto + -webkit-overflow-scrolling:touch + overscroll-behavior:contain + touch-action:pan-y; wrap pan-y; rec-month sticky top:0 barkarar; calculator sheet overflow:hidden fit barkarar; bars fixed pinned barkarar.
+- Deploy hazard fix: renamer nondeterministic set order se authMsg->el ho kar el(tag) helper override kar raha tha (mock test fail, deploy ruka). Ab renames deterministic sorted aur short naam JS identifiers se kabhi nahi takrate; dry-run x2 PASS.
+- Version v61 har jagah, source SRI + sw shell hashes regenerate, deployed SRI assert + deployed CSS scroll-rule asserts, renamed mock PASS (login/logout/back/calc/density/1003 rows/reports), node --check OK.
+- Deploy dpl_7mRY7RpdYb1pYm6HGh3anghPNBz6 argv 104411/131072. Live byte-identical deployed files, Version v61, sw version=61, scroll rules live. GitHub push ke baad source auto-deploy verify karna hai. Boss screenshot final proof.

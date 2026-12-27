@@ -652,7 +652,7 @@ dialog button,#queue button {min-height:38px;border-radius:10px;padding:7px 12px
 #memNote {position:absolute;left:max(20px,calc((100% - var(--pw))/2 + 5px));top:8px;color:#f3cd6b;margin:0;font-size:.75rem}
 #deleteBox .rec-del {background:#991b1b;color:white}
 
-/* v60: bars FIXED pinned — refresh/address-bar/keyboard resize par bottom
+/* v61 scroll fix neeche; v60: bars FIXED pinned — refresh/address-bar/keyboard resize par bottom
    nav kabhi fold ke neeche nahi jayegi. Pehle body 100dvh grid tha:
    refresh par dvh purani (bari) height par atka rehta tha, grid row 3
    (bottom nav) visible area ke neeche chali jati thi — Boss screenshot
@@ -666,3 +666,19 @@ body {display:block;height:auto;min-height:100svh;overflow:hidden}
 .bottom-nav {position:fixed;bottom:0;left:0;right:0;height:var(--bb);min-height:0;z-index:160}
 .wrap {position:fixed;top:var(--tb);bottom:var(--bb);left:0;right:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 body > .overlay {position:fixed!important;top:var(--tb)!important;bottom:var(--bb)!important;left:0;right:0;inset:auto!important}
+
+/* v61: History/Record/Login scroll fix. Root cause: .sheet flex column
+   thi aur .rec-body flex:1 thi, lekin flex item ka default
+   min-height:auto use content (495 records) jitna bara kar deta tha;
+   .sheet overflow:hidden ne baqi kaat diya aur .rec-body ke paas
+   scroll karne ko overflow bacha hi nahi. min-height:0 se scroll
+   container bars ke beech bounded rehta hai aur andar scroll hota hai. */
+body > .overlay {min-height:0}
+.sheet {min-height:0}
+#histOverlay .sheet, #recOverlay .sheet, #loginOverlay .sheet {display:flex;flex-direction:column;min-height:0}
+.rec-body, .pv-body {flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
+.wrap {touch-action:pan-y}
+.rec-list {min-height:0}
+.rec-month {top:0}
+#calcOverlay .sheet {overflow:hidden;min-height:0}
+.calc-grid {min-height:0}
