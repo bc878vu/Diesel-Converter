@@ -1169,9 +1169,9 @@
     }
     calcPreviewEl.textContent = preview;
     calcPreviewEl.classList.remove("calc-error");
-    // v69: display bara, lambi numbers par auto-shrink.
-    calcExprEl.style.fontSize = calcExpr.length > 34 ? ".95rem" : calcExpr.length > 22 ? "1.2rem" : calcExpr.length > 14 ? "1.5rem" : "";
-    calcPreviewEl.style.fontSize = preview.length > 26 ? "1.3rem" : preview.length > 18 ? "1.8rem" : preview.length > 12 ? "2.3rem" : "";
+    // v70: display text chota, lambi numbers par auto-shrink.
+    calcExprEl.style.fontSize = calcExpr.length > 34 ? ".8rem" : calcExpr.length > 22 ? "1rem" : calcExpr.length > 14 ? "1.18rem" : "";
+    calcPreviewEl.style.fontSize = preview.length > 26 ? "1.05rem" : preview.length > 18 ? "1.45rem" : preview.length > 12 ? "1.8rem" : "";
     $("degBtn").textContent = calcAngle;
     $("degBtn").classList.toggle("toggle-on", calcAngle === "RAD");
     $("invBtn").classList.toggle("toggle-on", calcInv);
