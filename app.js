@@ -594,6 +594,105 @@
     $("notice").textContent=t; $("notice").hidden=false;
     noticeTimer=setTimeout(function(){ $("notice").hidden=true; },3500);
   }
+  // v64 (Boss): record save/update/delete par clear popup — bottom nav
+  // ke upar, ~2.5s auto band, tap par band, baqi buttons block nahi.
+  var popupTimer;
+  function recPopup(title, detail, kind) {
+    var box=$("recPopup");
+    $("recPopupTitle").textContent=title;
+    $("recPopupDetail").textContent=detail||"";
+    $("recPopupIco").textContent=kind==="err"?"!":kind==="warn"?"◷":"✓";
+    box.className="rec-popup"+(kind&&kind!=="ok"?" "+kind:"");
+    box.hidden=false;
+    clearTimeout(popupTimer);
+    popupTimer=setTimeout(function(){ box.hidden=true; },kind==="err"?4000:2500);
+  }
+  function recDetail(r) {
+    var qty=r.diesel_litres>0?r.diesel_litres+" L":r.diesel_kg>0?r.diesel_kg+" KG":"";
+    return [r.vehicle_number||r.company_name||"Record",qty].filter(Boolean).join(" • ");
+  }
+  on($("recPopup"),function(){ clearTimeout(popupTimer); $("recPopup").hidden=true; });
+
+  // v65 (Boss): Notifications — Settings toggle, Web Push subscribe
+  // (app band ho to server push), app khula ho to naya record popup.
+  var notifyOn=false;
+  try{notifyOn=localStorage.getItem("diesel_notify")==="1";}catch(e){}
+  function notifySupported(){return "Notification" in window&&"serviceWorker" in nav&&"PushManager" in window;}
+  function notifyLabel(){
+    var t=$("setNotifyTxt");if(!t)return;
+    t.textContent=!notifySupported()?"Notifications: Is browser mein nahi"
+      :Notification.permission==="denied"?"Notifications: Blocked (browser settings se allow karein)"
+      :notifyOn&&Notification.permission==="granted"?"Notifications: On ✓"
+      :"Notifications: Off — On karne ke liye tap karein";
+  }
+  function vapidKey(){
+    var s=(cfg.VAPID_PUBLIC_KEY||"").replace(/-/g,"+").replace(/_/g,"/");
+    while(s.length%4)s+="=";
+    var raw=atob(s),out=new Uint8Array(raw.length);
+    for(var i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);
+    return out;
+  }
+  function saveSubscription(sub){
+    var k=sub.toJSON?sub.toJSON().keys:{};
+    return recApi("/push_subscriptions",{method:"POST",
+      prefer:"resolution=merge-duplicates,return=minimal",
+      authToken:authSession?authSession.access_token:null,
+      body:JSON.stringify({endpoint:sub.endpoint,p256dh:k.p256dh||"",auth:k.auth||"",
+        user_email:authSession&&authSession.user?authSession.user.email:null,
+        user_id:authSession&&authSession.user?authSession.user.id:null})});
+  }
+  function setNotify(onOff){
+    notifyOn=onOff;
+    try{localStorage.setItem("diesel_notify",onOff?"1":"0");}catch(e){}
+    notifyLabel();
+  }
+  on($("setNotify"),function(){
+    if(!notifySupported())return recPopup("Notifications nahi chal sakti","Is browser mein push support nahi — Chrome mein app install kar ke try karein.","err");
+    if(Notification.permission==="denied")return recPopup("Notifications blocked hain","Browser settings mein is site ki notifications Allow karein, phir dobara tap karein.","err");
+    nav.serviceWorker.ready.then(function(reg){
+      return reg.pushManager.getSubscription().then(function(sub){
+        if(notifyOn&&sub){
+          return sub.unsubscribe().then(function(){
+            recApi("/push_subscriptions?endpoint=eq."+encodeURIComponent(sub.endpoint),
+              {method:"DELETE",prefer:"return=minimal"}).catch(function(){});
+            setNotify(false);
+            recPopup("Notifications Off","Ab naya record aane par notification nahi aayegi.","warn");
+          });
+        }
+        return Notification.requestPermission().then(function(perm){
+          if(perm!=="granted"){notifyLabel();return recPopup("Notifications allow nahi hui","Allow karne par hi band app par bhi notification aayegi.","warn");}
+          return reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:vapidKey()})
+            .then(function(newSub){
+              return saveSubscription(newSub).then(function(res){
+                if(res.ok){setNotify(true);recPopup("Notifications On ✓","Naya record save hote hi notification aayegi — app band ho to bhi.","ok");}
+                else{setNotify(true);recPopup("Notifications On — server setup baaki","Phone par allow ho gaya, lekin server table abhi nahi bani (admin SQL chalayein). App khula ho to popup aayega.","warn");}
+              });
+            });
+        });
+      });
+    }).catch(function(){recPopup("Notifications on nahi hui","Dobara try karein — internet aur Chrome check karein.","err");});
+  });
+  // App khula ho: doosre user ka naya record -> popup + system notification
+  var knownIds=null;
+  function checkNewRecords(rows){
+    var ids={};(rows||[]).forEach(function(r){ids[r.id]=1;});
+    if(knownIds){
+      var mine=authSession&&authSession.user?authSession.user.id:null;
+      var fresh=(rows||[]).filter(function(r){return !knownIds[r.id]&&r.owner_id!==mine;});
+      if(fresh.length){
+        var r=fresh[0];
+        recPopup("Naya record aaya 🔔",recDetail(r)+(r.saved_by_name?" • "+r.saved_by_name:""),"ok");
+        if(notifyOn&&notifySupported()&&Notification.permission==="granted"&&nav.serviceWorker.ready){
+          nav.serviceWorker.ready.then(function(reg){
+            reg.showNotification("Diesel Converter — Naya Record",{
+              body:recDetail(r)+(r.saved_by_name?" • "+r.saved_by_name:""),
+              icon:"icons/icon-192.png",tag:"diesel-record",data:{url:"./?page=history"}});
+          }).catch(function(){});
+        }
+      }
+    }
+    knownIds=ids;
+  }
   function state(layer) {return {v:curPage,from:loginFrom,layer:layer||""};}
   function navPush(layer) {
     focusBefore=D.activeElement;
@@ -1314,7 +1413,7 @@
     return !!(u && u.email && u.email.toLowerCase() === (cfg.ADMIN_EMAIL || "").toLowerCase());
   }
   function canEdit(r) { return isOwnRecord(r) || isAdmin(); }
-  function dbRej(s) { notice("HTTP "+s+" — permissions ya data check karein. Settings mein pending changes dekhein."); recMsg("Database ne record reject kiya (HTTP " + s + ") — record queue mein mehfooz hai, admin se SQL check karwayein.", false); }
+  function dbRej(s) { recPopup("Record save nahi hua ✗","Database ne reject kiya (HTTP "+s+") — record queue mein mehfooz hai.","err"); notice("HTTP "+s+" — permissions ya data check karein. Settings mein pending changes dekhein."); recMsg("Database ne record reject kiya (HTTP " + s + ") — record queue mein mehfooz hai, admin se SQL check karwayein.", false); }
   function displaySavedBy(r) {
     // Old records saved before the real name was set carry the email
     // as saved_by_name. Once the owner sets his real name, show that
@@ -1828,6 +1927,7 @@
     sendOrMerge(op).then(function (res) {
       if (!res.failed) {
         recMsg("Record delete ho gaya.", true);
+        recPopup("Record delete ho gaya ✓", recDetail(r), "ok");
         if (editingRecordId === r.id) cancelEdit();
         loadRecords();
         return;
@@ -1839,6 +1939,7 @@
         renderPickers();
         renderRecList();
         recMsg("Record delete ho gaya (offline — abhi server par save hi nahi hua tha).", true);
+        recPopup("Record delete ho gaya ✓", recDetail(r)+" — server par gaya hi nahi tha.", "ok");
         if (editingRecordId === r.id) cancelEdit();
         return;
       }
@@ -1849,6 +1950,7 @@
       recMsg(!nav.onLine || res.status === 0
         ? "Internet nahi hai — record delete queue mein hai, internet aate hi sync hoga."
         : "Record delete queue mein hai — internet/database theek hote hi sync hoga.", false);
+      recPopup("Record delete queue mein hai", recDetail(r)+" — internet aate hi sync hoga.", "warn");
     });
   }
   on($("recCancelEditBtn"), function () {
@@ -1887,6 +1989,7 @@
     if (!recConfigured) { renderRecList(); return; }
     fetchRecordsRows()
       .then(function (rows) {
+        checkNewRecords(rows || []);
         serverRecords = rows || [];
         saveRecCache();
         applyOutboxToList();
@@ -1931,7 +2034,8 @@
   }
   var recSyncBusy = false;
   function syncRecords() {
-    if (D.hidden || !nav.onLine || !recConfigured || (recOverlay.hidden && $("histOverlay").hidden) || recSyncBusy) return;
+    if (!nav.onLine || !recConfigured || recSyncBusy) return;
+    if (!notifyOn && (D.hidden || (recOverlay.hidden && $("histOverlay").hidden))) return;
     recSyncBusy = true;
     // Pehle outbox flush (internet aate hi queued ops sync hon), phir
     // server se taaza list — signature ka mawazna SIRF server list se,
@@ -1942,6 +2046,7 @@
       .then(function (rows) {
         rows = rows || [];
         if (flushed || recordsSignature(rows) !== recordsSignature(serverRecords)) {
+          checkNewRecords(rows);
           serverRecords = rows;
           saveRecCache();
           applyOutboxToList();
@@ -2165,6 +2270,7 @@
     var legacy=edOrig&&!edOrig.vehicle_number&&!edOrig.driver_name&&edOrig.company_name==="PSO Off Road";
     if ((!legacy&&(!vehicle||!driver)) || !date || (!hasLitres && !hasKg)) {
       recMsg("Vehicle, Driver, Date zaroori hain, aur Litres ya KG me se kam az kam ek value zaroori hai.", false);
+      recPopup("Record save nahi hua ✗","Vehicle, Driver, Date aur Litres/KG zaroori hain.","err");
       return;
     }
     if(!$("recForm").checkValidity()||litres<0||kg<0)return recMsg("Temp −10 se 60 °C, density 0.5 se 1.5 kg/L aur quantity zero ya zyada honi chahiye.",false);
@@ -2206,6 +2312,7 @@
       .then(function (r) {
         if (!r.failed) {
           recMsg(isEdit ? "Record update ho gaya." : "Record save ho gaya.", true);
+          recPopup(isEdit ? "Record update ho gaya ✓" : "Record save ho gaya ✓", recDetail(row), "ok");
           cancelEdit();
           $("recLitres").value = "";
           $("recKg").value = "";
@@ -2226,10 +2333,12 @@
           recMsg(isEdit
             ? "Internet nahi hai — record update queue mein hai, internet aate hi sync hoga."
             : "Internet nahi hai — record save ho gaya (offline), internet aate hi sync hoga.", false);
+          recPopup(isEdit ? "Record update queue mein hai (offline)" : "Record save ho gaya (offline) ✓", recDetail(row)+" — internet aate hi sync hoga.", "warn");
         } else if (r.status >= 400 && r.status < 500) {
           dbRej(r.status);
         } else {
           recMsg("Sync ruk gaya — record queue mein mehfooz hai, internet aate hi dobara hoga.", false);
+          recPopup("Record abhi sync nahi hua","Queue mein mehfooz hai — internet aate hi dobara hoga.","err");
         }
       })
       .then(function () {
@@ -2440,7 +2549,7 @@
   history.scrollRestoration="manual";
   var initial=history.state||{},saved;
   try{saved=JSON.parse(sessionStorage.getItem("diesel-update"));sessionStorage.removeItem("diesel-update");}catch(e){}
-  applySample();renderAuth();
+  applySample();renderAuth();notifyLabel();
   if(saved){
     if(saved.edOrig&&canEdit(saved.edOrig)){
       editingRecordId=saved.edOrig.id;edOrig=saved.edOrig;edAdm=!isOwnRecord(edOrig);
@@ -2454,7 +2563,9 @@
   }
   calcRender();
   loginFrom=initial.from||"home";
-  var start=["history","calc","record","login"].includes(initial.v)?initial.v:"home";
+  var qPage="";try{qPage=new URLSearchParams(location.search).get("page")||"";}catch(e){}
+  var start=["history","calc","record","login"].includes(qPage)?qPage
+    :["history","calc","record","login"].includes(initial.v)?initial.v:"home";
   setPage(start==="login"&&authHasRealName()?loginFrom:start);
   history.replaceState(state(),"");
   if(initial.layer)history.back();

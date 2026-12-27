@@ -233,3 +233,21 @@ UPDATE 2026-11-26 ~22:47 PKT (v30, DEPLOYED dpl_AxkckdMi2UqgH8ZkBMErpn4FmbgZ, li
 - Compact header: file-btn 44px, fb 32px, seg chip 36px, search 40px, totals padding 8px; landscape max-height 560 par aur compact. Head height ~214px (500x757 test), landscape 129px.
 - Tests: Chromium source + deployed renamed bytes 390x844/320x568/844x390/768x1024: scrollTop 600 ke baad head y/h bilkul same (fixed), scroll area overflow auto scrollH 5460, month below head, calc grid full-width, renamed mock PASS, SRI assert, node --check.
 - Deploy dpl_FQNp3RCZ3wuDL4DhKv9S5ySRYxvr argv 105537/131072. Live byte-identical index/styles/app/sw, Version v63, sw version=63, no-cache. GitHub push ke baad source auto-deploy verify. Boss screenshot final proof.
+
+## 2026-12-27 20:32 PKT v64 Record save popup (Boss order)
+- Boss: "jb koi record save ho to popup b ay ok record save". Popup bottom nav ke upar (fixed, centered, dark-green/gold, ✓ icon), title "Record save ho gaya ✓" + detail vehicle/company • litres, ~2.5s auto-dismiss, tap dismiss, sirf popup clickable (buttons freeze/block nahi).
+- Same popup: update ✓, delete ✓, offline save/update/delete queue (warn, alag text), server reject/sync fail/validation error (err, 4s).
+- Tests: mock save/update/delete/offline/error/validation + tap + 2.5s PASS; Chromium 390x844 popup top702 bottom766 navTop778 aboveNav=true, 320x568 aboveNav=true; renamed mock PASS, SRI assert.
+- Deploy dpl_EJT9nxncLWYoNYro5o42SpnpCGub argv 108038/131072, live byte-identical, Version v64.
+
+## 2026-12-27 20:34 PKT v65 Notifications / Web Push (Boss order)
+- Boss: "notification features b add kro ok bnd app pr b notification ay ok".
+- Settings toggle "Notifications" (Logout se pehle, end barkarar): permission request, Web Push subscribe (VAPID public key config.js), subscription Supabase push_subscriptions mein save (endpoint/p256dh/auth/user_email/user_id), Off par unsubscribe+delete. Blocked/unsupported par saaf message.
+- SW push + notificationclick handlers: showNotification, click par app focus/navigate History (?page=history deep link).
+- App khula ho: polling mein doosre user ka naya record -> in-app popup "Naya record aaya 🔔" + system notification (permission ho to); apna record skip.
+- VAPID private key repo/client mein NAHI — sirf ~/workspace/secrets/diesel-vapid.json (600). Boss ko Supabase Edge Function secrets mein set karna hai.
+- SQL: ~/workspace/diesel-records/push_subscriptions.sql (RLS: insert/update/delete anon+auth, SELECT policy nahi — endpoints public nahi). Probe 2026-12-27: table abhi NAHI hai (404 PGRST205), DDL access nahi (bewx PostgREST only) — Boss ko SQL Editor mein ek dafa chalana hai.
+- Sender: supabase/functions/send-push/index.ts (webhook INSERT diesel_records -> subscribers except saver owner_id, dead subs delete). Deploy steps file header mein: secrets + function deploy + DB webhook. Credentials na hone se deploy nahi hua.
+- HONEST LIMIT: band app push tabhi chalega jab SQL + Edge Function + secrets + webhook setup ho jaye aur user notifications Allow kare (Android Chrome/PWA). Tab tak app-khula popup chalega; toggle On par server-setup-baaki warning popup aata hai agar table na ho.
+- Tests: mock permission/subscribe/save-sub/new-record popup+system/own-skip/off PASS; SW push/click mock PASS; renamed mock PASS, SRI assert, private key grep repo=0.
+- Deploy dpl_6B1PkBh3Mw7AFHhGSaUxAkops2dF argv 112501/131072, live byte-identical index/app/sw/config, Version v65, sw version=65.
