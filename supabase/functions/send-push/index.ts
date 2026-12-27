@@ -1,8 +1,8 @@
 // Diesel Converter — Web Push sender (v65)
 // Trigger: Supabase Database Webhook on INSERT into public.diesel_records
 //   -> POST this function with { record: {...new row...} }
-// Sends push to every subscriber except the saver (by user_email match
-// when known). Dead subscriptions (404/410) are deleted.
+// v68 Boss order: har user ko notification jaye, saver ko bhi.
+// Dead/invalid subscriptions (400/404/410) delete ho jati hain.
 //
 // Deploy (Boss / admin, bewx project):
 //   1. SQL: diesel-records/push_subscriptions.sql SQL Editor mein chalayein
@@ -49,10 +49,12 @@ Deno.serve(async (req) => {
 
     const qty = r.diesel_litres > 0 ? `${r.diesel_litres} L`
       : r.diesel_kg > 0 ? `${r.diesel_kg} KG` : "";
-    const body = [r.vehicle_number || r.company_name || "Record", qty,
-      r.saved_by_name || ""].filter(Boolean).join(" • ");
+    const who = r.receiver_name || r.saved_by_name || "";
+    const body = [r.vehicle_number || "Record", qty,
+      r.company_name && r.company_name !== r.vehicle_number ? r.company_name : "",
+      who ? "Receiver: " + who : ""].filter(Boolean).join(" • ");
     const message = JSON.stringify({
-      title: "Diesel Converter — Naya Record",
+      title: "🔔 Naya Diesel Record",
       body,
       url: "./?page=history",
       tag: "diesel-record",
@@ -64,8 +66,7 @@ Deno.serve(async (req) => {
 
     let sent = 0, removed = 0;
     for (const s of subs) {
-      // Saver ko apne hi record ki notification na jaye (email maloom ho to)
-      if (r.owner_id && s.user_id && String(s.user_id) === String(r.owner_id)) continue;
+      // v68: saver samait HAR subscriber ko bhejein (Boss order)
       try {
         await webpush.sendNotification(
           { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
@@ -74,7 +75,8 @@ Deno.serve(async (req) => {
         sent++;
       } catch (e) {
         const status = (e as { statusCode?: number }).statusCode;
-        if (status === 404 || status === 410) {
+        const invalid = /invalid|ENOTFOUND|getaddrinfo/i.test(String(e));
+        if (status === 400 || status === 404 || status === 410 || invalid) {
           await rest(`/push_subscriptions?endpoint=eq.${encodeURIComponent(s.endpoint)}`,
             { method: "DELETE" });
           removed++;

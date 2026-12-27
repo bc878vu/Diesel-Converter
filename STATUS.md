@@ -267,3 +267,12 @@ UPDATE 2026-11-26 ~22:47 PKT (v30, DEPLOYED dpl_AxkckdMi2UqgH8ZkBMErpn4FmbgZ, li
 - Tests: audit 51/51 PASS source; renamed mock PASS; deployed renamed bytes smoke PASS (menu final list, graph, back home, no errors); SRI regenerate+assert (source SRI bhi regenerate — stale SRI app.js block kar deta hai, lesson dobara confirm).
 - Deploy dpl_Dw3RkJAE78QRWjSHgyXEcMssZWob argv 118350/131072. Live byte-identical index/styles/app/config/sw/manifest, sw version=67, no-cache.
 - Notification server setup: Supabase mgmt token abhi bhi 401 dead (Boss secure card step baaki) — push_subscriptions table + send-push function + webhook pending, fake nahi kiya. App-side default-on auto-subscribe tayyar hai.
+
+## 2026-12-27 21:07 PKT v68 har user notification (Boss: deeply fix kro sb, har user ko notification jay popup ay message ki tara band app pr b)
+- ROOT CAUSE mila: subscription upsert (merge-duplicates) SELECT policy na honay se RLS 401 deta tha — subscription kabhi save hi nahi hui (live function total sirf dummy test row tha). Plain insert 201 verify kiya. v68: saveSubscription plain insert (409 = pehle se subscribed ok).
+- Har user: in-app popup/system notification se saver exclusion hataya; send-push code se owner skip hataya, body vehicle • litres • company • Receiver, title "🔔 Naya Diesel Record", invalid subs (400/404/410/invalid endpoint) delete. SW notification renotify+vibrate, click History.
+- Auto-subscribe default on, koi button nahi: open/login/pehle tap par permission, focus/visibility par subscription refresh. Blocked par nagging nahi.
+- Dummy test: plain insert 201, function invoke 200 total=1 (dummy), lekin dummy delete anon se 0 rows (SELECT policy nahi) — dummy row server par reh gayi, cleanup mgmt/service access se hoga. Function usay invalid endpoint par naye code deploy ke baad khud delete karega.
+- PENDING: send-push edge function redeploy blocked — Supabase mgmt connector token 401 dead, Boss ka chat token dobara use nahi kiya. Repo code updated hai; redeploy ke liye secure card se naya mgmt token chahiye. Tab tak server saver ko skip karega, baqi sab users ko bhejega; app-side popup har user ko jayega.
+- Tests: renamed mock PASS (login/logout/back/calculator/density/1003 rows/reports), node --check, SRI assert, deployed CSS asserts, settings list audit (Graph, Calculator History Clear, Logout end; no notification button/version line).
+- Deploy dpl_7es3tsGCoBaFks7BHDy71Crakrw1 argv 126491/131072, live sw version=68 ?v=68 verify. GitHub push ke baad source auto-deploy verify.

@@ -637,7 +637,11 @@
   }
   function recDetail(r) {
     var qty=r.diesel_litres>0?r.diesel_litres+" L":r.diesel_kg>0?r.diesel_kg+" KG":"";
-    return [r.vehicle_number||r.company_name||"Record",qty].filter(Boolean).join(" • ");
+    var who=r.receiver_name||r.saved_by_name||"";
+    var parts=[r.vehicle_number||"Record",qty];
+    if(r.company_name&&r.company_name!==r.vehicle_number)parts.push(r.company_name);
+    if(who)parts.push("Receiver: "+who);
+    return parts.filter(Boolean).join(" • ");
   }
   on($("recPopup"),function(){ clearTimeout(popupTimer); $("recPopup").hidden=true; });
 
@@ -656,8 +660,11 @@
   }
   function saveSubscription(sub){
     var k=sub.toJSON?sub.toJSON().keys:{};
+    // v68 BUG FIX: upsert (merge-duplicates) SELECT policy na honay se
+    // RLS 401 deta tha, subscription kabhi save hi nahi hoti thi.
+    // Plain insert: pehli dafa 201, dobara 409 = pehle se subscribed, ok.
     return recApi("/push_subscriptions",{method:"POST",
-      prefer:"resolution=merge-duplicates,return=minimal",
+      prefer:"return=minimal",
       authToken:authSession?authSession.access_token:null,
       body:JSON.stringify({endpoint:sub.endpoint,p256dh:k.p256dh||"",auth:k.auth||"",
         user_email:authSession&&authSession.user?authSession.user.email:null,
@@ -682,21 +689,23 @@
     try{Notification.requestPermission().then(function(p){if(p==="granted")autoNotify();}).catch(function(){});}catch(e){}
   }
   D.addEventListener("pointerdown",askNotifyOnce);
+  D.addEventListener("visibilitychange",function(){if(!D.hidden)autoNotify();});
+  window.addEventListener("focus",autoNotify);
   // App khula ho: doosre user ka naya record -> popup + system notification
   var knownIds=null;
   function checkNewRecords(rows){
     var ids={};(rows||[]).forEach(function(r){ids[r.id]=1;});
     if(knownIds){
-      var mine=authSession&&authSession.user?authSession.user.id:null;
-      var fresh=(rows||[]).filter(function(r){return !knownIds[r.id]&&r.owner_id!==mine;});
+      // v68 Boss: har user ko notification/popup jaye, saver ko bhi
+      var fresh=(rows||[]).filter(function(r){return !knownIds[r.id];});
       if(fresh.length){
         var r=fresh[0];
-        recPopup("Naya record aaya 🔔",recDetail(r)+(r.saved_by_name?" • "+r.saved_by_name:""),"ok");
+        recPopup("🔔 Naya Diesel Record",recDetail(r),"ok");
         if(notifyOn&&notifySupported()&&Notification.permission==="granted"&&nav.serviceWorker.ready){
           nav.serviceWorker.ready.then(function(reg){
-            reg.showNotification("Diesel Converter — Naya Record",{
-              body:recDetail(r)+(r.saved_by_name?" • "+r.saved_by_name:""),
-              icon:"icons/icon-192.png",tag:"diesel-record",data:{url:"./?page=history"}});
+            reg.showNotification("🔔 Naya Diesel Record",{
+              body:recDetail(r),
+              icon:"icons/icon-192.png",badge:"icons/favicon.png",tag:"diesel-record",renotify:true,vibrate:[200,100,200],data:{url:"./?page=history"}});
           }).catch(function(){});
         }
       }
