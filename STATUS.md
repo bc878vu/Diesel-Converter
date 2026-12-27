@@ -251,3 +251,12 @@ UPDATE 2026-11-26 ~22:47 PKT (v30, DEPLOYED dpl_AxkckdMi2UqgH8ZkBMErpn4FmbgZ, li
 - HONEST LIMIT: band app push tabhi chalega jab SQL + Edge Function + secrets + webhook setup ho jaye aur user notifications Allow kare (Android Chrome/PWA). Tab tak app-khula popup chalega; toggle On par server-setup-baaki warning popup aata hai agar table na ho.
 - Tests: mock permission/subscribe/save-sub/new-record popup+system/own-skip/off PASS; SW push/click mock PASS; renamed mock PASS, SRI assert, private key grep repo=0.
 - Deploy dpl_6B1PkBh3Mw7AFHhGSaUxAkops2dF argv 112501/131072, live byte-identical index/app/sw/config, Version v65, sw version=65.
+
+## 2026-12-27 20:37 PKT v66 Graph page (Boss order)
+- Boss: "ak page bnao alag se ok us ka button navbar list ma rkho ok or us page ma graph ho ok matlb k kis year kis month kis saal ktna diesel aya".
+- Settings list mein "Graph / Chart" item (user ke baad, Logout ab bhi list ke END mein). Alag full Graph page navbar/bottom-nav ke beech, back se Home, bottom nav koi active nahi (Login page jaisa).
+- Chart (koi external lib nahi, CSS bars): summary (Total L / Records / sab se zyada saal), Saal Wise bars 2021-2026 dynamic records se, saal tap -> us saal ke Month Wise Jan-Dec bars + detail popup-box (L/records/KG) + month rows exact values; sab se zyada saal/month gold highlight, selected saal outline. Data wohi allRecords (public read), polling sync graph page par bhi, naya record aaye to chart khud update.
+- Totals live DB se verify: 495 records, 853,348 L, 28,160 KG. Saal: 2021 45,263 (22), 2022 183,008 (177), 2023 188,877 (121), 2024 122,505 (59), 2025 94,069 (42), 2026 219,626 (74, 28,160 KG). 2026 sab se zyada month August 34,990 L.
+- Layout fix: #graphOverlay .sheet ko full-page sheet rules (555/678/694) mein shamil kiya, warna sheet bottom chipki rehti thi. ?page=graph deep link bhi.
+- Tests: Chromium real layout seeded asal 495 records 390x844/320x568/844x390 screenshots PASS (bars full-width, labels readable, scroll, bars pinned); renamed mock PASS; SRI assert; node --check OK.
+- Deploy dpl_ubnjYSFcbLE8CeYbCEtSCdoBigdx argv 119722/131072. Live byte-identical index/styles/app/config/sw/manifest, Version v66, sw version=66, no-cache. GitHub push ke baad source auto-deploy verify. Boss screenshot final proof.

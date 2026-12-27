@@ -552,7 +552,7 @@ button, a, input, .rec-item, .chip { transition: transform .16s ease, border-col
 /* v48 full pages: Calculator + Record proper page, main default, preview dialog barkarar */
 #calcOverlay, #recOverlay, #histOverlay, #loginOverlay { background: #0a3d21; align-items: stretch; padding: 0; top: var(--tb); bottom: var(--bb); }
 #calcOverlay { --pw: 440px; } #recOverlay, #histOverlay, #loginOverlay { --pw: 480px; }
-#calcOverlay .sheet, #recOverlay .sheet, #histOverlay .sheet, #loginOverlay .sheet { width: 100%; max-width: none; height: 100%; max-height: none; border: 0; border-radius: 0; box-shadow: none; padding: 10px max(16px, calc((100% - var(--pw)) / 2)) 8px; }
+#calcOverlay .sheet, #recOverlay .sheet, #histOverlay .sheet, #loginOverlay .sheet, #graphOverlay .sheet { width: 100%; max-width: none; height: 100%; max-height: none; border: 0; border-radius: 0; box-shadow: none; padding: 10px max(16px, calc((100% - var(--pw)) / 2)) 8px; }
 
 /* v49: top bar compact + calculator/record full fit har device par */
 
@@ -675,7 +675,7 @@ body > .overlay {position:fixed!important;top:var(--tb)!important;bottom:var(--b
    container bars ke beech bounded rehta hai aur andar scroll hota hai. */
 body > .overlay {min-height:0}
 .sheet {min-height:0}
-#histOverlay .sheet, #recOverlay .sheet, #loginOverlay .sheet {display:flex;flex-direction:column;min-height:0}
+#histOverlay .sheet, #recOverlay .sheet, #loginOverlay .sheet, #graphOverlay .sheet {display:flex;flex-direction:column;min-height:0}
 .rec-body, .pv-body {flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
 .wrap {touch-action:pan-y}
 .rec-list {min-height:0}
@@ -691,7 +691,7 @@ body > .overlay {min-height:0}
    nahi bachta tha. Ab overlay hamesha navbar aur bottom nav ke beech
    full-width bounded hai; sheet use poora bharti hai. */
 body > .overlay {width:auto;height:auto;min-width:0}
-#calcOverlay .sheet, #recOverlay .sheet, #histOverlay .sheet, #loginOverlay .sheet {flex:1 1 auto;min-width:0;min-height:0}
+#calcOverlay .sheet, #recOverlay .sheet, #histOverlay .sheet, #loginOverlay .sheet, #graphOverlay .sheet {flex:1 1 auto;min-width:0;min-height:0}
 .pv-ov .pv-sheet {flex:0 1 auto;min-width:0;min-height:0;max-height:100%}
 #notice {left:50%;transform:translateX(-50%)}
 /* Calculator: history khaali ho to beech wali row jagah na le */
@@ -739,3 +739,36 @@ body > .overlay {width:auto;height:auto;min-width:0}
 .rec-popup.warn .rec-popup-ico {background:linear-gradient(135deg,#ffd98a,#e9a13c)}
 .rec-popup.err {border-color:#e5737388}
 .rec-popup.err .rec-popup-ico {background:linear-gradient(135deg,#ef9a9a,#c62828);color:#fff}
+
+/* v66: Graph page (Boss) — saal/month wise diesel chart, dark-green/gold */
+.graph-body {padding:12px 12px 18px}
+.graph-card {background:linear-gradient(160deg,#174c2e,#0f3822);border:1px solid #2f7350;border-radius:18px;padding:14px 12px;margin-bottom:12px;box-shadow:0 6px 18px #00000040,inset 0 3px 0 #e9ba4e8c}
+.graph-title {margin:0 0 10px;font-size:1.25rem;color:#fff}
+.graph-head {margin:0 0 4px;font-size:1.02rem;color:#f3cd6b}
+.graph-note {margin:0 0 10px;color:#cfe6d6;font-size:.86rem;line-height:1.45}
+.graph-note strong {color:#fff}
+.graph-summary {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.graph-stat {background:#082a17;border:1px solid #2a5c3e;border-radius:14px;padding:10px 6px;text-align:center;min-width:0}
+.graph-stat strong {display:block;color:#f3cd6b;font-size:1.05rem;overflow-wrap:anywhere}
+.graph-stat small {display:block;color:#b9d2c0;font-size:.72rem;line-height:1.35;margin-top:2px}
+.graph-bars {display:flex;align-items:flex-end;gap:4px}
+.graph-bar {flex:1 1 0;min-width:0;background:none;border:none;padding:0 1px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;-webkit-tap-highlight-color:transparent;font-family:inherit}
+.graph-val {color:#d7e8dc;font-size:.68rem;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.graph-track {width:100%;max-width:44px;height:150px;display:flex;align-items:flex-end;background:#082a17;border:1px solid #2a5c3e;border-radius:10px 10px 4px 4px;overflow:hidden}
+.graph-bars-month .graph-track {height:130px}
+.graph-fill {display:block;width:100%;background:linear-gradient(180deg,#7ddf9a,#2e8b57);border-radius:8px 8px 0 0;min-height:3px}
+.graph-best .graph-fill {background:linear-gradient(180deg,#f6d67c,#d9a93c)}
+.graph-best .graph-val {color:#f3cd6b}
+.graph-sel .graph-track {border-color:#f3cd6b;box-shadow:0 0 0 2px #e9ba4e88}
+.graph-sel .graph-lab {color:#f3cd6b;font-weight:800}
+.graph-lab {color:#cfe6d6;font-size:.72rem;font-weight:600;white-space:nowrap}
+.graph-bars-year .graph-lab {font-size:.8rem}
+.graph-detail {margin-top:12px;background:#082a17;border:1px solid #e9ba4e88;border-radius:14px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;color:#fff}
+.graph-detail strong {color:#f3cd6b}
+.graph-rows {margin-top:12px;border-top:1px solid #2a5c3e}
+.graph-row {display:grid;grid-template-columns:1fr auto auto;gap:10px;padding:7px 2px;border-bottom:1px solid #ffffff14;color:#d7e8dc;font-size:.88rem;font-variant-numeric:tabular-nums}
+.graph-row span:nth-child(2) {color:#fff;font-weight:700}
+.graph-row-best {color:#f3cd6b}
+.graph-row-best span:nth-child(2) {color:#f3cd6b}
+@media (max-width:360px){.graph-val{font-size:.6rem}.graph-lab{font-size:.64rem}.graph-track{height:120px}.graph-bars-month .graph-track{height:104px}}
+@media (max-height:560px){.graph-track{height:96px}.graph-bars-month .graph-track{height:84px}}

@@ -329,6 +329,28 @@
     });
     return { litres: litres, kg: kg, count: records.length };
   }
+  // v66 (Boss): Graph page — kis saal / kis month kitna diesel aya.
+  function graphData(records) {
+    var byYear = {}, years = [], total = { litres: 0, kg: 0, count: 0 };
+    (records || []).forEach(function (r) {
+      var d = S(r.record_date || "");
+      if (!/^\d{4}-\d{2}/.test(d)) return;
+      var y = d.slice(0, 4), m = PI(d.slice(5, 7), 10) - 1;
+      if (m < 0 || m > 11) return;
+      if (!byYear[y]) {
+        byYear[y] = { year: y, litres: 0, kg: 0, count: 0, months: [] };
+        for (var i = 0; i < 12; i++) byYear[y].months.push({ litres: 0, kg: 0, count: 0 });
+        years.push(byYear[y]);
+      }
+      var L = P(r.diesel_litres) || 0, K = P(r.diesel_kg) || 0;
+      byYear[y].litres += L; byYear[y].kg += K; byYear[y].count += 1;
+      byYear[y].months[m].litres += L; byYear[y].months[m].kg += K;
+      byYear[y].months[m].count += 1;
+      total.litres += L; total.kg += K; total.count += 1;
+    });
+    years.sort(function (a, b) { return a.year < b.year ? -1 : 1; });
+    return { years: years, total: total };
+  }
   function xlsxDateSerial(iso) {
     // v24: "2026-11-19" -> Excel serial 46345 (days since 1899-12-30).
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
@@ -752,13 +774,15 @@
     $("recOverlay").hidden = pg !== "record";
     $("histOverlay").hidden = pg !== "history";
     $("loginOverlay").hidden = pg !== "login";
-    $("navTitle").textContent = { record: "Diesel Record", calc: "Calculator", history: "History", login: "Login" }[pg] || "Diesel Converter";
+    $("graphOverlay").hidden = pg !== "graph";
+    $("navTitle").textContent = { record: "Diesel Record", calc: "Calculator", history: "History", login: "Login", graph: "Graph / Chart" }[pg] || "Diesel Converter";
     D.querySelectorAll(".bnav-btn").forEach(function (b) {
       b.classList.toggle("bnav-active", b.getAttribute("data-page") === pg);
     });
     closeSet();
     if (pg === "calc") calcRender();
-    if (pg === "record" || pg === "history") prepRecords();
+    if (pg === "record" || pg === "history" || pg === "graph") prepRecords();
+    if (pg === "graph") renderGraph();
     else stopRecordSync();
 
     D.querySelectorAll(".bnav-btn").forEach(function(b){
@@ -814,6 +838,98 @@
     $("setCalcClearTxt").textContent = "History Clear ho gayi ✓";
     setTimeout(function () { $("setCalcClearTxt").textContent = "Calculator History Clear"; }, 1600);
   });
+
+  on($("setGraph"), function () { closeMenu(); showPage("graph"); });
+
+  /* ----- v66 Graph page ----- */
+  var graphYear = "", graphDetail = null;
+  function fmtInt(n) { return S(M.round(N(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+  function fmtShort(n) {
+    n = N(n) || 0;
+    if (n >= 100000) return (n / 1000).toFixed(0) + "k";
+    if (n >= 1000) return (n / 1000).toFixed(1).replace(/\.0$/, "") + "k";
+    return S(M.round(n));
+  }
+  function graphBars(items, kind) {
+    var max = 0;
+    items.forEach(function (it) { if (it.litres > max) max = it.litres; });
+    var html = '<div class="graph-bars graph-bars-' + kind + '">';
+    items.forEach(function (it, i) {
+      var h = max > 0 ? M.max(2, M.round(it.litres / max * 100)) : 2;
+      var cls = "graph-bar" + (it.litres === max && max > 0 ? " graph-best" : "")
+        + (it.selected ? " graph-sel" : "");
+      html += '<button type="button" class="' + cls + '" data-graph-kind="' + kind
+        + '" data-graph-idx="' + i + '" aria-label="' + it.label + " " + fmtInt(it.litres) + ' litres">'
+        + '<span class="graph-val">' + fmtShort(it.litres) + "</span>"
+        + '<span class="graph-track"><span class="graph-fill" style="height:' + h + '%"></span></span>'
+        + '<span class="graph-lab">' + it.label + "</span></button>";
+    });
+    return html + "</div>";
+  }
+  function renderGraph() {
+    var box = $("graphBody"); if (!box) return;
+    var g = graphData(allRecords);
+    if (!g.years.length) {
+      box.innerHTML = '<div class="graph-card"><h2 class="graph-title">📊 Diesel Graph</h2>'
+        + '<p class="graph-note">Abhi records load ho rahe hain ya koi record nahi hai.</p></div>';
+      return;
+    }
+    var sel = null;
+    g.years.forEach(function (y) { if (y.year === graphYear) sel = y; });
+    if (!sel) { sel = g.years[g.years.length - 1]; graphYear = sel.year; }
+    var bestYear = g.years[0], bestMonth = 0;
+    g.years.forEach(function (y) { if (y.litres > bestYear.litres) bestYear = y; });
+    sel.months.forEach(function (m, i) { if (m.litres > sel.months[bestMonth].litres) bestMonth = i; });
+    var yearItems = g.years.map(function (y) {
+      return { label: y.year, litres: y.litres, selected: y.year === graphYear };
+    });
+    var monthItems = sel.months.map(function (m, i) {
+      return { label: MONTH_SHORT[i], litres: m.litres, selected: false };
+    });
+    var d = graphDetail;
+    var detailHtml = "";
+    if (d) {
+      detailHtml = '<div class="graph-detail"><strong>' + d.title + "</strong><span>"
+        + fmtInt(d.litres) + " L • " + d.count + (d.count === 1 ? " record" : " records")
+        + (d.kg > 0 ? " • " + fmtInt(d.kg) + " KG" : "") + "</span></div>";
+    }
+    var rows = sel.months.map(function (m, i) {
+      return '<div class="graph-row' + (i === bestMonth && m.litres > 0 ? " graph-row-best" : "") + '">'
+        + "<span>" + MONTH_NAMES[i] + (i === bestMonth && m.litres > 0 ? " ★" : "") + "</span>"
+        + "<span>" + fmtInt(m.litres) + " L</span><span>" + m.count + " rec</span></div>";
+    }).join("");
+    box.innerHTML =
+      '<div class="graph-card"><h2 class="graph-title">📊 Diesel Graph</h2>'
+      + '<div class="graph-summary">'
+      + '<div class="graph-stat"><strong>' + fmtInt(g.total.litres) + ' L</strong><small>Total Diesel</small></div>'
+      + '<div class="graph-stat"><strong>' + g.total.count + '</strong><small>Records</small></div>'
+      + '<div class="graph-stat"><strong>' + bestYear.year + '</strong><small>Sab se zyada saal • ' + fmtInt(bestYear.litres) + ' L</small></div>'
+      + "</div></div>"
+      + '<div class="graph-card"><h3 class="graph-head">Saal Wise Diesel (Litres)</h3>'
+      + '<p class="graph-note">Saal par tap karein — us saal ke month neeche aa jayenge.</p>'
+      + graphBars(yearItems, "year") + "</div>"
+      + '<div class="graph-card"><h3 class="graph-head">' + sel.year + ' — Month Wise Diesel (Litres)</h3>'
+      + '<p class="graph-note">' + sel.year + " total: <strong>" + fmtInt(sel.litres) + " L</strong> • "
+      + sel.count + " records" + (sel.kg > 0 ? " • " + fmtInt(sel.kg) + " KG" : "")
+      + " • Sab se zyada: <strong>" + MONTH_NAMES[bestMonth] + "</strong> (" + fmtInt(sel.months[bestMonth].litres) + " L)</p>"
+      + graphBars(monthItems, "month") + detailHtml
+      + '<div class="graph-rows">' + rows + "</div></div>";
+    box.querySelectorAll("[data-graph-kind]").forEach(function (b) {
+      on(b, function () {
+        var idx = PI(b.getAttribute("data-graph-idx"), 10);
+        if (b.getAttribute("data-graph-kind") === "year") {
+          graphYear = g.years[idx].year;
+          graphDetail = { title: graphYear + " — Poora Saal", litres: g.years[idx].litres,
+            kg: g.years[idx].kg, count: g.years[idx].count };
+        } else {
+          var m = sel.months[idx];
+          graphDetail = { title: MONTH_NAMES[idx] + " " + sel.year, litres: m.litres,
+            kg: m.kg, count: m.count };
+        }
+        renderGraph();
+      });
+    });
+  }
 
   /* ----- converter state ----- */
   var density = 0.832;
@@ -1639,6 +1755,7 @@
     $("customDates").hidden = recFilter !== "custom";
   }
   function renderRecList() {
+    if (curPage === "graph") renderGraph();
     var filtered = filterRecords(allRecords, recFilter, recCustomFrom, recCustomTo, new Date(), {
       month: recSelectedMonth, week: recSelectedWeek, year: recSelectedYear
     });
@@ -2035,7 +2152,7 @@
   var recSyncBusy = false;
   function syncRecords() {
     if (!nav.onLine || !recConfigured || recSyncBusy) return;
-    if (!notifyOn && (D.hidden || (recOverlay.hidden && $("histOverlay").hidden))) return;
+    if (!notifyOn && (D.hidden || (recOverlay.hidden && $("histOverlay").hidden && $("graphOverlay").hidden))) return;
     recSyncBusy = true;
     // Pehle outbox flush (internet aate hi queued ops sync hon), phir
     // server se taaza list — signature ka mawazna SIRF server list se,
@@ -2564,8 +2681,8 @@
   calcRender();
   loginFrom=initial.from||"home";
   var qPage="";try{qPage=new URLSearchParams(location.search).get("page")||"";}catch(e){}
-  var start=["history","calc","record","login"].includes(qPage)?qPage
-    :["history","calc","record","login"].includes(initial.v)?initial.v:"home";
+  var start=["history","calc","record","login","graph"].includes(qPage)?qPage
+    :["history","calc","record","login","graph"].includes(initial.v)?initial.v:"home";
   setPage(start==="login"&&authHasRealName()?loginFrom:start);
   history.replaceState(state(),"");
   if(initial.layer)history.back();
