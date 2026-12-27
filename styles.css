@@ -651,3 +651,18 @@ dialog button,#queue button {min-height:38px;border-radius:10px;padding:7px 12px
 .calc-sheet {position:relative}
 #memNote {position:absolute;left:max(20px,calc((100% - var(--pw))/2 + 5px));top:8px;color:#f3cd6b;margin:0;font-size:.75rem}
 #deleteBox .rec-del {background:#991b1b;color:white}
+
+/* v60: bars FIXED pinned — refresh/address-bar/keyboard resize par bottom
+   nav kabhi fold ke neeche nahi jayegi. Pehle body 100dvh grid tha:
+   refresh par dvh purani (bari) height par atka rehta tha, grid row 3
+   (bottom nav) visible area ke neeche chali jati thi — Boss screenshot
+   "refresh kya to button bottom waly gaib". Ab navbar top:0 fixed,
+   bottom nav bottom:0 fixed (safe-area sath), page/overlays sirf
+   dono bars ke beech fixed scroll area mein. */
+body {display:block;height:auto;min-height:100svh;overflow:hidden}
+.topbar {position:fixed;top:0;left:0;right:0;height:var(--tb);z-index:160}
+.tb-in {height:100%;min-height:0}
+#upgrade {position:absolute;top:calc(var(--tb) + 6px);left:50%;transform:translateX(-50%);z-index:165;white-space:nowrap}
+.bottom-nav {position:fixed;bottom:0;left:0;right:0;height:var(--bb);min-height:0;z-index:160}
+.wrap {position:fixed;top:var(--tb);bottom:var(--bb);left:0;right:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+body > .overlay {position:fixed!important;top:var(--tb)!important;bottom:var(--bb)!important;left:0;right:0;inset:auto!important}
