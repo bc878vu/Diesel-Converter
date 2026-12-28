@@ -1359,9 +1359,8 @@
   // naam mehfooz rahe — edOrig me asal record, edAdm = admin-edit-other.
   var edOrig = null;
   var edAdm = false;
-  // v30: KG auto-calc — Litres/Density badle to KG khud ban jaye; haath
-  // se likha KG hamesha jeetega (kgT = user ne KG khud likha).
-  var kgT = false;
+  // v71 (Boss): Record form ke Litres, KG, Temp, Density sab
+  // INDEPENDENT hain — koi field doosre ko auto-change nahi karega.
 
   /* ----- offline: cache + outbox (v16) -----
      Records cache: aakhri server list localStorage me (visitor ke liye
@@ -1661,7 +1660,6 @@
     editingRecordId = null;
     edOrig = null;
     edAdm = false;
-    kgT = false;
     $("recSaveBtn").textContent = "Record Save Karein";
     $("recCancelEditBtn").hidden = true;
   }
@@ -2136,7 +2134,6 @@
     $("recKg").value = r.diesel_kg != null ? r.diesel_kg : "";
     $("recTemp").value = r.diesel_temperature != null ? r.diesel_temperature : "";
     $("recDensity").value = r.diesel_density_g_per_l != null ? kgPerL(r.diesel_density_g_per_l) : "";
-    kgT = false;
     $("recSaveBtn").textContent = "Record Update Karein";
     $("recCancelEditBtn").hidden = false;
     recMsg("Edit mode: apna record update karein, phir Record Update Karein dabayein.", true);
@@ -2466,16 +2463,9 @@
     });
   });
 
-  // v30: KG auto-calc (ek hi form-level listener) — Litres ya Density
-  // badle to KG = Litres x Density khud ban jaye; KG haath se likha ho
-  // to wahi rahega, khaali karne par phir auto-calc shuru.
-  $("recForm").addEventListener("input", function (ev) {
-    var t = ev.target;
-    if (t.id === "recKg") { kgT = !!t.value; return; }
-    if (kgT || (t.id !== "recLitres" && t.id !== "recDensity")) return;
-    var l = toNum($("recLitres").value), d = kgPerL(toNum($("recDensity").value));
-    $("recKg").value=l>0&&d>=0.5&&d<=1.5?(l*d).toFixed(2):"";
-  });
+  // v71 (Boss): yahan koi auto-calc listener NAHI hai. Litres, KG,
+  // Temp aur Density jo user likhe wahi save hoga — ek badalne se
+  // doosra kabhi khud nahi badlega.
 
   $("recForm").addEventListener("submit", function (ev) {
     ev.preventDefault();
@@ -2519,7 +2509,6 @@
     if(!$("recForm").checkValidity()||litres<0||kg<0)return recMsg("Temp −10 se 60 °C, density 0.5 se 1.5 kg/L aur quantity zero ya zyada honi chahiye.",false);
     var warnings=[];
     if(date>localISODate(new Date()))warnings.push("Date future ki hai.");
-    if(hasLitres&&hasKg&&densVal&&M.abs(kg-litres*densVal)>M.max(.01,litres*densVal*.02))warnings.push("KG aur Litres × Density mein 2% se zyada farq hai.");
     if(allRecords.some(function(r){return r.id!==editingRecordId&&r.record_date===date&&S(r.vehicle_number||"").trim().toLowerCase()===vehicle.toLowerCase()&&N(r.diesel_litres)===(hasLitres?litres:0);}))warnings.push("Isi vehicle, date aur litres ka record maujood hai.");
     if(warnings.length){
       askConfirm("Record Check Karein",warnings.join("\n")+"\nPhir bhi save karein?","Phir bhi save karein",false)
@@ -2792,7 +2781,7 @@
     var fields={};
     D.querySelectorAll("#recForm input,main input,#recSearch,#customFrom,#customTo").forEach(function(n){fields[n.id]=n.value;});
     sessionStorage.setItem("diesel-update",JSON.stringify({
-      fields,calcExpr,calcAngle,calcInv,calcMemory,calcLastResult,firstMode,density,kgT,edOrig,
+      fields,calcExpr,calcAngle,calcInv,calcMemory,calcLastResult,firstMode,density,edOrig,
       recFilter,recCustomFrom,recCustomTo,recQuery,recSelectedMonth,recSelectedWeek,recSelectedYear
     }));
   }
@@ -2806,7 +2795,7 @@
       $("recSaveBtn").textContent="Record Update Karein";$("recCancelEditBtn").hidden=false;
     }
     Object.keys(saved.fields).forEach(function(id){if($(id))$(id).value=saved.fields[id];});
-    ({calcExpr,calcAngle,calcInv,calcMemory,calcLastResult,firstMode,density,kgT,
+    ({calcExpr,calcAngle,calcInv,calcMemory,calcLastResult,firstMode,density,
       recFilter,recCustomFrom,recCustomTo,recQuery,recSelectedMonth,recSelectedWeek,recSelectedYear}=saved);
     D.querySelectorAll(".filter-chip").forEach(function(n){n.classList.toggle("chip-active",n.dataset.filter===recFilter);});
     updatePickerVisibility();applySample();density=saved.density;syncDensityDisplays();renderConverters();

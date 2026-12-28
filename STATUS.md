@@ -289,3 +289,10 @@ UPDATE 2026-11-26 ~22:47 PKT (v30, DEPLOYED dpl_AxkckdMi2UqgH8ZkBMErpn4FmbgZ, li
 - Boss: "Display ma Jo Likha jay ga is KO Thora or chota size kro text Ka". Display height bara barkarar (clamp 96-158px), expr 1.7->1.35rem, result 2.9->2.2rem, chhoti screen expr 1rem/result 1.45rem, auto-shrink thresholds bhi scale (.8/1/1.18rem expr, 1.05/1.45/1.8rem result).
 - Tests: calc 60/60 PASS, renamed mock PASS, SRI source+deployed regenerate+assert, node --check OK. Terser /tmp/minify dobara install (missing tha, argv over ho raha tha).
 - Deploy dpl_8zCsjewKSEeeK4GK5JdrvkmyfLLT argv 123425/131072. Live index/styles/app/config/sw/manifest byte-identical, sw version=70, ?v=70, font-size 1.35/2.2rem live. GitHub push ke baad source auto-deploy verify. Boss screenshot final proof.
+
+## 2026-12-28 11:01 PKT v71 Record fields INDEPENDENT (Boss order)
+- Boss: "Destiny [density] or weight dependent na Hun ok record save krty time ok or na he temperature na he liters ok all are independent Hun ok" + Record/History screenshots.
+- Root cause: v30 auto-calc listener — Litres/Density badalne par KG = Litres x Density khud ban jata tha (KG haath se likha ho to rukta tha); save par 2% mismatch warning bhi dependence check tha.
+- Fix v71: auto-calc listener + kgT state POORA hataya; 2% mismatch warning hataya; Litres/KG labels se * hataya (dono mein se kam az kam ek value wala purana rule barkarar — khaali wala 0 save hota hai); Density placeholder "e.g. 0.832" (value jaisa nahi lagega), fresh form mein chaaron fields khaali. Temp/Density khaali = null barkarar. Home converter waisa hi (uska kaam hi conversion hai).
+- Tests: mock harness mein naya independent check (5000 L / 9999 KG / 22C / 0.500 input events ke baad bilkul waisay; khaali KG khud nahi bharta) PASS; renamed mock PASS; SRI source+deployed regenerate+assert; node --check OK.
+- Deploy dpl_GLJbu4psHYUk53QsTSEcovw1iKNq argv 123043/131072. Live byte-identical index/app/styles/sw/config/manifest, sw version=71, labels bina *. GitHub push ke baad source auto-deploy verify. Boss screenshot final proof.

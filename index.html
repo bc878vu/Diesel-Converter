@@ -12,11 +12,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Diesel Converter">
-<link rel="manifest" href="./manifest.webmanifest?v=70">
+<link rel="manifest" href="./manifest.webmanifest?v=71">
 <link rel="icon" type="image/svg+xml" href="./icon.svg">
 <link rel="icon" type="image/png" sizes="64x64" href="./icons/favicon.png">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-<link rel="stylesheet" href="./styles.css?v=70" integrity="sha256-g6dkqKk335bBd93XBm3+ClECv+4W/F+oNkryj5clazo=">
+<link rel="stylesheet" href="./styles.css?v=71" integrity="sha256-g6dkqKk335bBd93XBm3+ClECv+4W/F+oNkryj5clazo=">
 </head>
 <body>
 <header class="topbar"><div class="tb-in"><span class="tb-logo" aria-hidden="true">⛽</span><strong id="navTitle">Diesel Converter</strong><span class="tb-actions"><button class="tb-auth" id="navAuth" aria-label="Login ya logout"><span class="tb-avatar" id="navAvatar" hidden></span><span id="navAuthTxt">Login</span></button><button class="tb-gear" id="navSettings" aria-label="Settings" aria-expanded="false">⚙</button></span></div><button id="upgrade" hidden>New version · Tap to update</button></header>
@@ -212,11 +212,11 @@
             <input type="time" id="recTime">
           </div>
           <div>
-            <label class="field-label" for="recLitres">Diesel (Litres) *</label>
+            <label class="field-label" for="recLitres">Diesel (Litres)</label>
             <input type="number" id="recLitres" inputmode="decimal" min="0" step="any" placeholder="0">
           </div>
           <div>
-            <label class="field-label" for="recKg">Diesel (KG) *</label>
+            <label class="field-label" for="recKg">Diesel (KG)</label>
             <input type="number" id="recKg" inputmode="decimal" min="0" step="any" placeholder="0">
           </div>
           <div>
@@ -225,7 +225,7 @@
           </div>
           <div>
             <label class="field-label" for="recDensity">Density (kg/L)</label>
-            <input type="number" id="recDensity" inputmode="decimal" min="0.5" max="1.5" step="any" placeholder="0.832">
+            <input type="number" id="recDensity" inputmode="decimal" min="0.5" max="1.5" step="any" placeholder="e.g. 0.832">
           </div>
         </div>
         <button type="submit" class="save-btn" id="recSaveBtn">Record Save Karein</button>
@@ -358,7 +358,7 @@
 <div id="recPopup" class="rec-popup" role="status" aria-live="polite" hidden><span class="rec-popup-ico" id="recPopupIco">✓</span><span class="rec-popup-txt"><strong id="recPopupTitle"></strong><small id="recPopupDetail"></small></span></div>
 
 <dialog id="confirmBox" class="confirm-box" aria-labelledby="confirmTitle"><div class="confirm-card"><span class="confirm-ico" id="confirmIco">?</span><h3 id="confirmTitle"></h3><p id="confirmMsg"></p><div class="confirm-actions"><button type="button" id="confirmCancel" class="confirm-cancel">Cancel</button><button type="button" id="confirmOk" class="confirm-ok">OK</button></div></div></dialog>
-<script src="./config.js?v=70" integrity="sha256-dQQBmq1WHy+xluiwcBGoeoATggwLT1Z3DUeoBf52PUE="></script>
-<script src="./app.js?v=70" integrity="sha256-6GIZZthHzUbln2V8zB5xuSQ7o0Hgft4vozwSBEKUGjs="></script>
+<script src="./config.js?v=71" integrity="sha256-dQQBmq1WHy+xluiwcBGoeoATggwLT1Z3DUeoBf52PUE="></script>
+<script src="./app.js?v=71" integrity="sha256-hqcuwxP/uerWjKGdiYwbFA2TqnQrjUg5iydnHiUZtjw="></script>
 </body>
 </html>
