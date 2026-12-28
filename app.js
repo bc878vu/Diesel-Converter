@@ -447,6 +447,41 @@
       return ka < kb ? -1 : ka > kb ? 1 : 0;
     });
   }
+  // v72 (Boss order 28 Dec 2026): report = ek seedha ledger — har month
+  // ke records ke baad month total, saal ke aakhri month ke baad year
+  // total, aakhir mein Grand Total (All Years). Structure/format/design
+  // bilkul waisa hi, sirf ye totals rows add hui hain. Rows pehle se
+  // oldest-first sorted hoti hain; grouping asal year-month se hoti hai,
+  // is liye filtered report (ek month / ek saal) par bhi sahi chalti hai.
+  function reportLedger(rows) {
+    var MN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    function mkey(r) {
+      var d = S(r.record_date || "");
+      return /^\d{4}-\d{2}/.test(d) ? d.slice(0, 7) : "0000-00";
+    }
+    var items = [], years = [], i = 0, gL = 0, gK = 0;
+    while (i < rows.length) {
+      var y = mkey(rows[i]).slice(0, 4), yL = 0, yK = 0, yC = 0, parts = [];
+      while (i < rows.length && mkey(rows[i]).slice(0, 4) === y) {
+        var mk = mkey(rows[i]), mL = 0, mK = 0, mC = 0;
+        while (i < rows.length && mkey(rows[i]) === mk) {
+          items.push({ t: "row", r: rows[i] });
+          mL += P(rows[i].diesel_litres) || 0;
+          mK += P(rows[i].diesel_kg) || 0;
+          mC++; i++;
+        }
+        var mi = PI(mk.slice(5, 7), 10) - 1;
+        var mItem = { t: "month", label: (mi >= 0 && mi < 12 ? MN[mi] + " " + y : "Unknown") + " Total", count: mC, litres: mL, kg: mK };
+        items.push(mItem); parts.push(mItem);
+        yL += mL; yK += mK; yC += mC;
+      }
+      var yItem = { t: "year", label: (y === "0000" ? "Unknown" : y) + " Total", count: yC, litres: yL, kg: yK, parts: parts };
+      items.push(yItem); years.push(yItem);
+      gL += yL; gK += yK;
+    }
+    items.push({ t: "grand", label: "Grand Total (All Years)", count: rows.length, litres: gL, kg: gK, parts: years });
+    return items;
+  }
   function buildReportXlsx(rows) {
     // v24: Boss ki apni template file (diesel-records (6).xlsx) ka EXACT
     // format — 10 columns, Saved By KHATAM, Temp/Density Litres/KG se
@@ -461,8 +496,6 @@
     rows = sortRowsAsc(rows); // v25: oldest first (Boss order 19 Nov 21:36 PKT)
     var widths = [10.77734375, 11.33203125, 9.33203125, 11.77734375, 23.6640625, 17.88671875, 7.33203125, 8.88671875, 10.77734375, 10.109375];
     var cols = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"];
-    var n = rows.length;
-    var totalRow = 8 + n;
     function strCell(ref, style, v) { return "<c r=\"" + ref + "\" s=\"" + style + "\" t=\"inlineStr\"><is><t xml:space=\"preserve\">" + escXml(v) + "</t></is></c>"; }
     function numCell(ref, style, v) { return "<c r=\"" + ref + "\" s=\"" + style + "\"><v>" + v + "</v></c>"; }
     function formulaCell(ref, style, formula, cached) { return "<c r=\"" + ref + "\" s=\"" + style + "\"><f>" + formula + "</f><v>" + cached + "</v></c>"; }
@@ -484,8 +517,43 @@
     for (i = 0; i < 6; i++) sr += emptyCell(cols[i] + "3", 12);
     sub3.forEach(function (h, hi) { sr += strCell(cols[6 + hi] + "3", 1, h); });
     sheetRows.push(sr + "</row>");
-    rows.forEach(function (r, idx) {
-      var rr = 4 + idx;
+    // v72: ledger items — data rows ke beech month/year total rows,
+    // aakhir mein 4 blank rows + Grand Total (purana gap barkarar).
+    // Formulas: month = apne data rows ka SUM, year = apne month
+    // totals ka jod, grand = year totals ka jod (double-count nahi).
+    var merges = ["A1:J1", "G2:J2", "F2:F3", "E2:E3", "D2:D3", "C2:C3", "B2:B3", "A2:A3"];
+    var rr = 4, monthStart = 4;
+    reportLedger(rows).forEach(function (it) {
+      if (it.t !== "row") {
+        if (it.t === "grand") {
+          for (i = 0; i < 4; i++) {
+            var brow = "<row r=\"" + rr + "\" spans=\"1:10\">";
+            for (j = 0; j < 10; j++) brow += emptyCell(cols[j] + rr, 4);
+            sheetRows.push(brow + "</row>"); rr++;
+          }
+        }
+        it.sheetRow = rr;
+        var sty = it.t === "month" ? [16, 17, 18, 19] : it.t === "grand" ? [20, 21, 22, 23] : [13, 14, 15, 3];
+        var fI, fJ;
+        if (it.t === "month") {
+          fI = "SUM(I" + monthStart + ":I" + (rr - 1) + ")";
+          fJ = "SUM(J" + monthStart + ":J" + (rr - 1) + ")";
+        } else if (it.parts.length) {
+          fI = it.parts.map(function (x) { return "I" + x.sheetRow; }).join("+");
+          fJ = it.parts.map(function (x) { return "J" + x.sheetRow; }).join("+");
+        } else { fI = "0"; fJ = "0"; }
+        var tr = "<row r=\"" + rr + "\" spans=\"1:10\" ht=\"15.6\">" +
+          strCell("A" + rr, sty[0], it.label + " - " + it.count + (it.count === 1 ? " record" : " records"));
+        for (i = 1; i < 7; i++) tr += emptyCell(cols[i] + rr, sty[1]);
+        tr += emptyCell("H" + rr, sty[2]);
+        tr += formulaCell("I" + rr, sty[3], fI, fmtCsvNum(it.litres));
+        tr += formulaCell("J" + rr, sty[3], fJ, fmtCsvNum(it.kg));
+        sheetRows.push(tr + "</row>");
+        merges.push("A" + rr + ":H" + rr);
+        rr++; monthStart = rr;
+        return;
+      }
+      var r = it.r;
       var ds = xlsxDateSerial(r.record_date);
       var tf = xlsxTimeFrac(r.record_time);
       sheetRows.push("<row r=\"" + rr + "\" spans=\"1:10\" ht=\"15.6\">" +
@@ -499,19 +567,9 @@
         (r.diesel_density_g_per_l == null ? strCell("H" + rr, 2, "") : numCell("H" + rr, 8, kgPerL(r.diesel_density_g_per_l).toFixed(3))) +
         numCell("I" + rr, 2, fmtCsvNum(r.diesel_litres)) +
         numCell("J" + rr, 2, fmtCsvNum(r.diesel_kg)) + "</row>");
+      rr++;
     });
-    for (i = 0; i < 4; i++) {
-      var br = 4 + n + i, brow = "<row r=\"" + br + "\" spans=\"1:10\">";
-      for (j = 0; j < 10; j++) brow += emptyCell(cols[j] + br, 4);
-      sheetRows.push(brow + "</row>");
-    }
-    var tot = sumTotals(rows);
-    var tr = "<row r=\"" + totalRow + "\" spans=\"1:10\" ht=\"15.6\">" + strCell("A" + totalRow, 13, "Total");
-    for (i = 1; i < 7; i++) tr += emptyCell(cols[i] + totalRow, 14);
-    tr += emptyCell("H" + totalRow, 15);
-    tr += formulaCell("I" + totalRow, 3, "SUM(I4:I" + (totalRow - 1) + ")", fmtCsvNum(tot.litres));
-    tr += formulaCell("J" + totalRow, 3, "SUM(J4:J" + (totalRow - 1) + ")", fmtCsvNum(tot.kg));
-    sheetRows.push(tr + "</row>");
+    var totalRow = rr - 1;
     var colsXml = "<cols>";
     widths.forEach(function (w, wi) { colsXml += "<col min=\"" + (wi + 1) + "\" max=\"" + (wi + 1) + "\" width=\"" + w + "\" customWidth=\"1\"/>"; });
     colsXml += "</cols>";
@@ -524,7 +582,7 @@
       + "<sheetFormatPr defaultRowHeight=\"14.4\"/>"
       + colsXml
       + "<sheetData>" + sheetRows.join("") + "</sheetData>"
-      + "<mergeCells count=\"9\"><mergeCell ref=\"A1:J1\"/><mergeCell ref=\"G2:J2\"/><mergeCell ref=\"F2:F3\"/><mergeCell ref=\"E2:E3\"/><mergeCell ref=\"D2:D3\"/><mergeCell ref=\"C2:C3\"/><mergeCell ref=\"B2:B3\"/><mergeCell ref=\"A2:A3\"/><mergeCell ref=\"A" + totalRow + ":H" + totalRow + "\"/></mergeCells>"
+      + "<mergeCells count=\"" + merges.length + "\">" + merges.map(function (m) { return "<mergeCell ref=\"" + m + "\"/>"; }).join("") + "</mergeCells>"
       + "<pageMargins left=\"0.7\" right=\"0.7\" top=\"0.75\" bottom=\"0.75\" header=\"0.3\" footer=\"0.3\"/>"
       + "<pageSetup orientation=\"landscape\" fitToWidth=\"1\" fitToHeight=\"0\"/>"
       + "<headerFooter><oddFooter>&amp;CPage &amp;P of &amp;N</oddFooter></headerFooter>"
@@ -538,8 +596,10 @@
       bordersXml += bx + "<diagonal/></border>";
     });
     bordersXml += "</borders>";
-    var xfSpec = ["0,0,0,0,0", "0,2,0,1,1", "0,3,0,1,1", "0,2,2,1,1", "0,0,0,1,0", "0,1,1,1,1", "15,3,0,1,1", "18,3,0,1,1", "166,3,0,1,1", "0,2,0,2,1", "0,2,0,3,1", "0,2,0,4,1", "0,2,0,5,1", "0,2,2,2,1", "0,2,2,3,1", "0,2,2,6,1"];
-    var xfsXml = "<cellXfs count=\"16\">";
+    // v72 style 16-19 month total (halka), 20-23 grand total (gehra);
+    // year total purane 13/14/15/3 (DDEBF7) par hi hai.
+    var xfSpec = ["0,0,0,0,0", "0,2,0,1,1", "0,3,0,1,1", "0,2,2,1,1", "0,0,0,1,0", "0,1,1,1,1", "15,3,0,1,1", "18,3,0,1,1", "166,3,0,1,1", "0,2,0,2,1", "0,2,0,3,1", "0,2,0,4,1", "0,2,0,5,1", "0,2,2,2,1", "0,2,2,3,1", "0,2,2,6,1", "0,2,3,2,1", "0,2,3,3,1", "0,2,3,6,1", "0,2,3,1,1", "0,2,4,2,1", "0,2,4,3,1", "0,2,4,6,1", "0,2,4,1,1"];
+    var xfsXml = "<cellXfs count=\"" + xfSpec.length + "\">";
     xfSpec.forEach(function (sp) {
       var p = sp.split(",");
       var x = "<xf numFmtId=\"" + p[0] + "\" fontId=\"" + p[1] + "\" fillId=\"" + p[2] + "\" borderId=\"" + p[3] + "\" xfId=\"0\"";
@@ -561,10 +621,12 @@
       + "<font><b/><sz val=\"12\"/><color theme=\"1\"/><name val=\"Calibri\"/><family val=\"2\"/></font>"
       + "<font><sz val=\"12\"/><color theme=\"1\"/><name val=\"Calibri\"/><family val=\"2\"/></font>"
       + "</fonts>"
-      + "<fills count=\"3\">"
+      + "<fills count=\"5\">"
       + "<fill><patternFill patternType=\"none\"/></fill>"
       + "<fill><patternFill patternType=\"gray125\"/></fill>"
       + "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFDDEBF7\"/><bgColor indexed=\"64\"/></patternFill></fill>"
+      + "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFF2F7FB\"/><bgColor indexed=\"64\"/></patternFill></fill>"
+      + "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFBDD7EE\"/><bgColor indexed=\"64\"/></patternFill></fill>"
       + "</fills>"
       + bordersXml
       + "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>"
@@ -2648,7 +2710,7 @@
   }
   function buildReportPDF(rows) {
     rows = sortRowsAsc(rows);
-    var tot = sumTotals(rows);
+    var items = reportLedger(rows); // v72 month/year/grand totals inline
     var PW = 841.89, PH = 595.28, ML = 50.4;
     var CW = [8.8, 9.3, 7.7, 9.7, 19.4, 14.7, 6, 7.3, 8.8, 8.3]; // % (v25 mirror)
     var pw = PW - 100.8, ph = PH - 108; // margins 0.7/0.7/0.75/0.75 in
@@ -2659,11 +2721,14 @@
     var titleH = 56, hdrH = 15.6, rowH = 15.6; // v42 heading block har page
     var per = M.floor((ph - titleH - 2 * hdrH - rowH) / rowH); // 24/page
     var pages = [], idx = 0;
-    do {
-      var chunk = rows.slice(idx, idx + per);
-      idx += chunk.length;
-      pages.push(chunk);
-    } while (idx < rows.length);
+    while (idx < items.length) {
+      var end = M.min(idx + per, items.length);
+      // total row agle page ke top par akela na aaye: aakhri data row
+      // bhi usi ke saath agle page par le jao (order waisa hi rehta hai)
+      if (end < items.length && items[end].t !== "row" && end - idx > 1) end--;
+      pages.push(items.slice(idx, end));
+      idx = end;
+    }
     function n2(v) { return (M.round(v * 100) / 100).toFixed(2); }
     function dP(chunk, isFirst, isLast, pageNo, pageTotal) {
       var s = "";
@@ -2706,7 +2771,22 @@
         text(tX[6 + ci], y - 27.6, 12, true, h, tW[6 + ci]);
       });
       y = y3;
-      chunk.forEach(function (r) {
+      chunk.forEach(function (it) {
+        if (it.t !== "row") {
+          // v72 total row: month halka F2F7FB, year DDEBF7 (purana
+          // total rang), grand gehra BDD7EE — teeno bold.
+          var labW = colX[8] - ML;
+          var tf = it.t === "month" ? [0.949, 0.969, 0.984] : it.t === "grand" ? [0.741, 0.843, 0.933] : [0.867, 0.922, 0.969];
+          rect(ML, y - rowH, labW, rowH, tf);
+          text(ML + 2, y - 12, 12, true, it.label + " - " + it.count + (it.count === 1 ? " record" : " records"), labW - 4);
+          rect(colX[8], y - rowH, colW[8], rowH, tf);
+          text(tX[8], y - 12, 12, true, fmtCsvNum(it.litres), tW[8]);
+          rect(colX[9], y - rowH, colW[9], rowH, tf);
+          text(tX[9], y - 12, 12, true, fmtCsvNum(it.kg), tW[9]);
+          y -= rowH;
+          return;
+        }
+        var r = it.r;
         var dens = (r.diesel_density_g_per_l == null || isNaN(kgPerL(r.diesel_density_g_per_l))) ? "" : kgPerL(r.diesel_density_g_per_l).toFixed(3);
         var vals = [fmtDateShort(r.record_date), fmtTime12(r.record_time), r.vehicle_number || "", r.driver_name || "", r.company_name || "", r.receiver_name || "", (r.diesel_temperature == null ? "" : fmtCsvNum(r.diesel_temperature) + "°C"), dens, fmtCsvNum(r.diesel_litres), fmtCsvNum(r.diesel_kg)];
         for (j = 0; j < 10; j++) {
@@ -2715,16 +2795,6 @@
         }
         y -= rowH;
       });
-      if (isLast) {
-        var labW = colX[8] - ML;
-        var tf = [0.867, 0.922, 0.969]; // DDEBF7
-        rect(ML, y - rowH, labW, rowH, tf);
-        text(ML + 2, y - 12, 12, true, "Total", labW - 4);
-        rect(colX[8], y - rowH, colW[8], rowH, tf);
-        text(tX[8], y - 12, 12, true, fmtCsvNum(tot.litres), tW[8]);
-        rect(colX[9], y - rowH, colW[9], rowH, tf);
-        text(tX[9], y - 12, 12, true, fmtCsvNum(tot.kg), tW[9]);
-      }
       // v41 (Boss order): har page ke footer me page number.
       text(ML, 30, 10, false, "Page " + pageNo + " of " + pageTotal, pw);
       return s;
